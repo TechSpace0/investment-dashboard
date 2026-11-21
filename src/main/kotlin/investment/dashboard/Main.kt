@@ -1,8 +1,12 @@
 package investment.dashboard
 
+import investment.dashboard.ui.InvestmentDashboardApp
+import javafx.application.Application
 import java.time.LocalDate
 
 fun main() {
+    Application.launch(InvestmentDashboardApp::class.java)
+
     val incomeTax = 12.8
     val socialTax = 18.6
     val interestTax = incomeTax + socialTax

@@ -1,18 +1,25 @@
 plugins {
-    kotlin("jvm") version "2.4.20"
+    alias(libs.plugins.kotlin.jvm)
+    alias(libs.plugins.java.fx)
+    `java-library`
 }
 
-group = "com.kami.kasson"
-version = "1.0-SNAPSHOT"
+group = "investment.dashboard"
+version = "1.0.0-SNAPSHOT"
 
-repositories {
-    mavenCentral()
+kotlin {
+    jvmToolchain(26)
+}
+
+javafx {
+    version = libs.versions.java.fx.asProvider().get()
+    modules = listOf("javafx.controls", "javafx.fxml")
 }
 
 dependencies {
-    testImplementation(kotlin("test"))
-}
+    implementation(libs.bundles.log4j.api)
+    implementation(libs.bundles.json.api)
 
-tasks.test {
-    useJUnitPlatform()
+    runtimeOnly(libs.bundles.log4j.runtime)
+    runtimeOnly(libs.bundles.json.runtime)
 }
