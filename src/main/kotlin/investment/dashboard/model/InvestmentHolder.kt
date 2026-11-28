@@ -18,8 +18,11 @@ import kotlin.time.Instant
  * @property investments Investments held by the instrument
  */
 @JsonbTypeInfo(
-    JsonbSubtype("single", InvestmentHolder.Single::class),
-    JsonbSubtype("multiple", InvestmentHolder.Multiple::class)
+    key = "@type",
+    value = [
+        JsonbSubtype("single", InvestmentHolder.Single::class),
+        JsonbSubtype("multiple", InvestmentHolder.Multiple::class)
+    ]
 )
 sealed interface InvestmentHolder {
 

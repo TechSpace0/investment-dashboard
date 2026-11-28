@@ -22,4 +22,10 @@ dependencies {
 
     runtimeOnly(libs.bundles.log4j.runtime)
     runtimeOnly(libs.bundles.json.runtime)
+
+    testImplementation(libs.bundles.test.impl)
+}
+
+tasks.test {
+    useJUnitPlatform()
 }

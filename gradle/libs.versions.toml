@@ -12,6 +12,9 @@ json-binding-api = "3.0.3"
 parsson = "1.1.9"
 yasson = "3.0.5"
 
+junit = "5.12.2"
+kotlin-test = "2.4.20"
+
 [libraries]
 # https://mvnrepository.com/artifact/org.apache.logging.log4j/log4j-api
 log4j-api-java = { module = "org.apache.logging.log4j:log4j-api", version.ref = "log4j" }
@@ -29,12 +32,19 @@ parsson = { module = "org.eclipse.parsson:parsson", version.ref = "parsson" }
 # https://mvnrepository.com/artifact/org.eclipse.yasson/yasson
 yasson = { module = "org.eclipse.yasson:yasson", version.ref = "yasson" }
 
+# https://mvnrepository.com/artifact/org.junit.jupiter/junit-jupiter
+junit-jupiter = { module = "org.junit.jupiter:junit-jupiter", version.ref = "junit" }
+# https://mvnrepository.com/artifact/org.jetbrains.kotlin/kotlin-test
+kotlin-test = { module = "org.jetbrains.kotlin:kotlin-test", version.ref = "kotlin-test" }
+
 [bundles]
 log4j-api = ["log4j-api-java", "log4j-api-kotlin"]
 log4j-runtime = ["log4j-core"]
 
 json-api = ["json-processing-api", "json-binding-api"]
 json-runtime = ["parsson", "yasson"]
+
+test-impl = ["junit-jupiter", "kotlin-test"]
 
 [plugins]
 # https://mvnrepository.com/artifact/org.jetbrains.kotlin/kotlin-gradle-plugin

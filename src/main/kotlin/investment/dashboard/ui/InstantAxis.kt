@@ -1,10 +1,18 @@
 package investment.dashboard.ui
 
 import javafx.scene.chart.Axis
+import java.time.ZoneId
 import java.time.format.DateTimeFormatter
+import kotlin.time.Duration
 import kotlin.time.Instant
 import kotlin.time.toJavaInstant
 
+/**
+ * Axe personnalisé JavaFX pour afficher des [Instant] (dates) sur un graphique.
+ *
+ * @param range Plage initiale de l'axe
+ * @param formatter Formateur pour les labels des ticks
+ */
 class InstantAxis(
     range: ClosedRange<Instant>,
     private val formatter: DateTimeFormatter
@@ -13,9 +21,8 @@ class InstantAxis(
     private var range: Range = Range(range, 1.0)
 
     override fun autoRange(length: Double): Any {
-        val start = Instant.parse("2026-10-01T00:00:00Z")
-        val end = Instant.parse("2026-10-31T00:00:00Z")
-
+        val start = range.start
+        val end = range.endInclusive
         return Range(start..end, length)
     }
 
@@ -23,13 +30,16 @@ class InstantAxis(
         this.range = range as Range
     }
 
-    override fun getRange(): Any {
-        return range
+    /**
+     * Met à jour la plage de l'axe publiquement.
+     */
+    fun updateRange(newRange: ClosedRange<Instant>, length: Double = range.length) {
+        this.range = Range(newRange, length)
     }
 
-    override fun getZeroPosition(): Double {
-        return 0.0
-    }
+    override fun getRange(): Any = range
+
+    override fun getZeroPosition(): Double = 0.0
 
     override fun getDisplayPosition(value: Instant): Double {
         return toNumericValue(value) * range.length
@@ -39,36 +49,37 @@ class InstantAxis(
         return toRealValue(displayPosition / range.length)
     }
 
-    override fun isValueOnAxis(value: Instant): Boolean {
-        return value in range
-    }
+    override fun isValueOnAxis(value: Instant): Boolean = value in range
 
     override fun toNumericValue(value: Instant): Double {
-        return (value - range.start) / (range.end - range.start)
+        val total = (range.endInclusive - range.start)
+        val diff = (value - range.start)
+        return if (total == Duration.ZERO) 0.0 else diff / total
     }
 
     override fun toRealValue(value: Double): Instant {
-        return range.start + (range.end - range.start) * value
+        return range.start + (range.endInclusive - range.start) * value
     }
 
     override fun calculateTickValues(length: Double, range: Any): List<Instant> {
-        val range = range as Range
-        val tickCount = (length / 100.0).toInt()
-
-        return (0..tickCount).map { i -> range.start + (range.end - range.start) * i }
+        val r = range as Range
+        val tickCount = (length / 100.0).toInt().coerceAtLeast(1)
+        return (0..tickCount).map { i ->
+            r.start + (r.endInclusive - r.start) * (i.toDouble() / tickCount)
+        }
     }
 
     override fun getTickMarkLabel(value: Instant): String {
-        return formatter.format(value.toJavaInstant())
+        return formatter.format(value.toJavaInstant().atZone(ZoneId.systemDefault()))
     }
 
-    private data class Range(val range: ClosedRange<Instant>, val length: Double) {
+    /**
+     * Plage de l'axe avec sa longueur d'affichage.
+     */
+    data class Range(val range: ClosedRange<Instant>, val length: Double) {
+        val start: Instant by range::start
+        val endInclusive: Instant by range::endInclusive
 
-        val start by range::start
-        val end by range::endInclusive
-
-        operator fun contains(value: Instant): Boolean {
-            return range.contains(value)
-        }
+        operator fun contains(value: Instant): Boolean = range.contains(value)
     }
 }
