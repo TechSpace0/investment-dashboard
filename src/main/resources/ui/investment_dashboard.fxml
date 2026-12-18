@@ -36,22 +36,23 @@
         </MenuBar>
         <Pane HBox.hgrow="ALWAYS" />
         <!-- Window controls -->
-        <Button fx:id="btn_minimize" mnemonicParsing="false" styleClass="title-bar-button" text="─" />
-        <Button fx:id="btn_maximize" mnemonicParsing="false" styleClass="title-bar-button" text="□" />
-        <Button fx:id="btn_close" mnemonicParsing="false" styleClass="title-bar-button, close-button" text="✕" />
+        <Button fx:id="btn_minimize" mnemonicParsing="false" styleClass="title-bar-button" text="_" />
+        <Button fx:id="btn_maximize" mnemonicParsing="false" styleClass="title-bar-button" text="[]" />
+        <Button fx:id="btn_close" mnemonicParsing="false" styleClass="title-bar-button, close-button" text="X" />
       </children>
     </HBox>
 
     <!-- ===== TOOLBAR (search + quick actions + theme toggle) ===== -->
     <HBox alignment="CENTER_LEFT" spacing="8.0" styleClass="tool-bar" VBox.vgrow="NEVER">
       <children>
-        <TextField fx:id="search_field" promptText="🔍  Filter investments..." prefWidth="280.0" HBox.hgrow="NEVER" />
+        <TextField fx:id="search_field" promptText="Filter investments..." prefWidth="280.0" HBox.hgrow="NEVER" />
         <Pane HBox.hgrow="ALWAYS" />
+        <Button fx:id="btn_quick_start" mnemonicParsing="false" styleClass="primary" text="Quick Start" />
         <Button fx:id="btn_add_holder" mnemonicParsing="false" styleClass="primary" text="+ Holder" />
         <Button fx:id="btn_add_investment" mnemonicParsing="false" styleClass="primary" text="+ Investment" />
-        <Button fx:id="btn_simulate" mnemonicParsing="false" text="▶ Simulate" />
-        <Button fx:id="btn_update_prices" mnemonicParsing="false" text="↻ Update Prices" />
-        <Button fx:id="btn_theme_toggle" mnemonicParsing="false" styleClass="theme-toggle" text="🌙 Dark" />
+        <Button fx:id="btn_simulate" mnemonicParsing="false" text="Simulate" />
+        <Button fx:id="btn_update_prices" mnemonicParsing="false" text="Update Prices" />
+        <Button fx:id="btn_theme_toggle" mnemonicParsing="false" styleClass="theme-toggle" text="Dark" />
       </children>
       <padding>
         <Insets bottom="8.0" left="12.0" right="12.0" top="8.0" />
@@ -75,11 +76,12 @@
             <!-- Tree -->
             <ScrollPane fitToHeight="true" fitToWidth="true" VBox.vgrow="ALWAYS">
               <content>
-                <AnchorPane>
+                <StackPane>
                   <children>
-                    <TreeView fx:id="investment_list" AnchorPane.bottomAnchor="0.0" AnchorPane.leftAnchor="0.0" AnchorPane.rightAnchor="0.0" AnchorPane.topAnchor="0.0" />
+                    <TreeView fx:id="investment_list" />
+                    <Label fx:id="tree_placeholder" alignment="CENTER" mouseTransparent="true" visible="false" wrapText="true" styleClass="status" text="" />
                   </children>
-                </AnchorPane>
+                </StackPane>
               </content>
             </ScrollPane>
           </children>

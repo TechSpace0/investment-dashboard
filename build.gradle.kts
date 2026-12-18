@@ -38,3 +38,9 @@ tasks.test {
     systemProperty("prism.text", "t2k")
     systemProperty("java.awt.headless", "true")
 }
+
+// Expose the project version in the jar manifest so the About dialog
+// can display it (read via Package.getImplementationVersion).
+tasks.jar {
+    manifest.attributes["Implementation-Version"] = project.version.toString()
+}

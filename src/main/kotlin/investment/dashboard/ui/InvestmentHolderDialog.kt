@@ -2,6 +2,7 @@ package investment.dashboard.ui
 
 import investment.dashboard.model.Fiscality
 import investment.dashboard.model.InvestmentHolder
+import investment.dashboard.simulation.InvestmentSimulator
 import javafx.geometry.Insets
 import javafx.scene.control.*
 import javafx.scene.layout.GridPane
@@ -83,6 +84,13 @@ class InvestmentHolderDialog(
         dialogPane.content = grid
         dialogPane.buttonTypes.addAll(ButtonType.OK, ButtonType.CANCEL)
 
+        // OK is only enabled when the name is non-blank
+        val okButton = dialogPane.lookupButton(ButtonType.OK)
+        okButton.isDisable = nameField.text.isBlank()
+        nameField.textProperty().addListener { _, _, _ ->
+            okButton.isDisable = nameField.text.isBlank()
+        }
+
         setResultConverter { buttonType ->
             if (buttonType == ButtonType.OK) {
                 val name = nameField.text.trim()
@@ -103,7 +111,7 @@ class InvestmentHolderDialog(
                 } else {
                     InvestmentHolder.Multiple(
                         id = UUID.randomUUID(),
-                        name = name.ifEmpty { "New Holder" },
+                        name = name,
                         opened = opened,
                         fiscality = Fiscality(taxes.toList()),
                         investments = emptyList()
@@ -115,6 +123,6 @@ class InvestmentHolderDialog(
 
     private fun refreshTaxesList() {
         taxesList.items.clear()
-        taxesList.items.addAll(taxes.map { "${it.name}: ${it.rate.multiply(BigDecimal(100))}%" })
+        taxesList.items.addAll(taxes.map { "${it.name}: ${InvestmentSimulator.formatRate(it.rate)}" })
     }
 }

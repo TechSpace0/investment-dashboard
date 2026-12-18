@@ -3,7 +3,7 @@ package investment.dashboard.ui
 import investment.dashboard.model.Investment
 import investment.dashboard.model.InvestmentHolder
 import investment.dashboard.model.ValuationPoint
-import java.math.BigDecimal
+import investment.dashboard.simulation.InvestmentSimulator
 import java.util.*
 
 /** Node displayed in the investment tree. */
@@ -20,12 +20,11 @@ data class InvestmentHolderNode(val holder: InvestmentHolder, val holderValue: P
     override fun toString(): String = displayText()
 
     override fun displayText(): String {
-        val amountEuro = holder.amount / 100.0
-        val base = "${holder.name}  (${String.format("%,.2f €", amountEuro)})"
+        val base = "${holder.name}  (${InvestmentSimulator.formatEuro(holder.amount.toLong())})"
         val (value, invested) = holderValue ?: return base
         val gains = value - invested
         val sign = if (gains >= 0) "+" else ""
-        return "$base   ${String.format("%,.2f €", value / 100.0)} ($sign${String.format("%,.2f €", gains / 100.0)})"
+        return "$base   ${InvestmentSimulator.formatEuro(value.toLong())} ($sign${InvestmentSimulator.formatEuro(gains.toLong())})"
     }
 
     override fun gainLoss(): Long? {
@@ -39,15 +38,14 @@ data class InvestmentNode(val investment: Investment, val holderId: UUID, val la
     override fun toString(): String = displayText()
 
     override fun displayText(): String {
-        val amountEuro = investment.amount / 100.0
-        val ratePct = investment.interestRate.multiply(BigDecimal(100))
+        val rate = InvestmentSimulator.formatRate(investment.interestRate)
         val valuation = latestValuation
         if (valuation == null) {
-            return "${investment.name}  —  ${String.format("%,.2f €", amountEuro)} @ ${ratePct.toPlainString()}%"
+            return "${investment.name}  —  ${InvestmentSimulator.formatEuro(investment.amount.toLong())} @ $rate"
         }
         val gains = valuation.value - investment.amount
         val sign = if (gains >= 0) "+" else ""
-        return "${investment.name}  —  ${String.format("%,.2f €", amountEuro)} → ${String.format("%,.2f €", valuation.value / 100.0)} ($sign${String.format("%,.2f €", gains / 100.0)}) @ ${ratePct.toPlainString()}%"
+        return "${investment.name}  —  ${InvestmentSimulator.formatEuro(investment.amount.toLong())} → ${InvestmentSimulator.formatEuro(valuation.value.toLong())} ($sign${InvestmentSimulator.formatEuro(gains.toLong())}) @ $rate"
     }
 
     override fun gainLoss(): Long? {

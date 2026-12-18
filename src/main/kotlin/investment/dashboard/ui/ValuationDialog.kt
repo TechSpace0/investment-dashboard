@@ -2,6 +2,7 @@ package investment.dashboard.ui
 
 import investment.dashboard.model.Investment
 import investment.dashboard.model.ValuationPoint
+import investment.dashboard.simulation.InvestmentSimulator
 import javafx.geometry.Insets
 import javafx.scene.control.ButtonType
 import javafx.scene.control.Dialog
@@ -27,7 +28,7 @@ class ValuationDialog(
 
     init {
         title = "Add Valuation Point"
-        headerText = "Valuation of ${investment.name} (invested: ${String.format("%,.2f", investment.amount / 100.0)} €)"
+        headerText = "Valuation of ${investment.name} (invested: ${InvestmentSimulator.formatEuro(investment.amount.toLong())})"
         initOwner(owner)
         initModality(Modality.APPLICATION_MODAL)
 
@@ -48,6 +49,13 @@ class ValuationDialog(
 
         dialogPane.content = grid
         dialogPane.buttonTypes.addAll(ButtonType.OK, ButtonType.CANCEL)
+
+        // OK is only enabled when the value parses as an amount
+        val okButton = dialogPane.lookupButton(ButtonType.OK)
+        okButton.isDisable = euroToCentimes(valueField.text) == null
+        valueField.textProperty().addListener { _, _, _ ->
+            okButton.isDisable = euroToCentimes(valueField.text) == null
+        }
 
         setResultConverter { buttonType ->
             if (buttonType == ButtonType.OK) {

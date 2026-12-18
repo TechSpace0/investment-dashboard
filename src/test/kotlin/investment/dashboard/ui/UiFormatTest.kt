@@ -2,6 +2,7 @@ package investment.dashboard.ui
 
 import investment.dashboard.model.Investment
 import investment.dashboard.model.ValuationPoint
+import investment.dashboard.simulation.InvestmentSimulator
 import org.junit.jupiter.api.Assertions.*
 import org.junit.jupiter.api.Test
 import java.math.BigDecimal
@@ -79,10 +80,13 @@ class TreeNodeDisplayTest {
 
         val gainsCentimes = 2335342 - 3000000 // current gain = value - current amount
         val sign = if (gainsCentimes >= 0) "+" else ""
-        // New format: "name  —  invested → value (gain) @ rate%"
-        assertTrue(text.contains(String.format("%,.2f", 2335342 / 100.0)), text)
-        assertTrue(text.contains("($sign${String.format("%,.2f", gainsCentimes / 100.0)}"), text)
+        // New format: "name  —  invested → value (gain) @ rate"
+        // Amounts are formatted with the deterministic French-style formatter
+        // (the old assertions used the default-locale String.format, which only
+        // passed by accident on machines whose locale matched).
+        assertTrue(text.contains(InvestmentSimulator.formatEuro(2335342)), text)
+        assertTrue(text.contains("($sign${InvestmentSimulator.formatEuro(gainsCentimes.toLong())}"), text)
         // and not the old snapshot (which gave +910.69 EUR)
-        assertTrue(!text.contains(String.format("%,.2f", 91069 / 100.0)), text)
+        assertTrue(!text.contains(InvestmentSimulator.formatEuro(91069)), text)
     }
 }

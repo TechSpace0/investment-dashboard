@@ -208,10 +208,17 @@ class InvestmentSimulator(
         }
 
         /**
-         * Formats a percentage.
+         * Formats a percentage (percent units, e.g. 7.23 -> "7,23 %").
          */
         fun formatPercent(rate: Double): String {
             return String.format(java.util.Locale.US, "%,.2f %%", rate).replace(".", ",")
         }
+
+        /**
+         * Formats an interest rate **coefficient** (e.g. 0.07 -> "7,00 %"),
+         * consistently with [formatEuro] (French style, locale-independent).
+         */
+        fun formatRate(rate: java.math.BigDecimal): String =
+            formatPercent(rate.multiply(java.math.BigDecimal(100)).toDouble())
     }
 }

@@ -56,8 +56,15 @@ object MarketDataService {
             for (investment in holder.investments) {
                 // Without an explicit symbol, try to resolve it from the line name
                 // (e.g. Fortuneo label "QUADIENT" -> QDT.PA); non-stock lines
-                // (savings accounts...) are silently skipped
-                val input = investment.symbol ?: provider.findSymbolByName(investment.name) ?: continue
+                // (savings accounts...) are silently skipped.
+                // Resolution errors (network down, HTTP 429...) are collected as
+                // errors instead of escaping and killing the whole update.
+                val input = try {
+                    investment.symbol ?: provider.findSymbolByName(investment.name)
+                } catch (e: Exception) {
+                    errors.add("${investment.name}: ${e.message ?: e.javaClass.simpleName}")
+                    null
+                } ?: continue
                 try {
                     val resolved = provider.resolveSymbol(input)
                     val quote = provider.quote(resolved)

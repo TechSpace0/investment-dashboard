@@ -15,6 +15,10 @@ import kotlin.time.Duration
 
 /**
  * Dialog to create or edit an [Investment].
+ *
+ * The OK button stays disabled until the form is valid (non-blank name,
+ * positive parseable amount, parseable rate) so empty/meaningless lines
+ * can no longer be created by accident.
  */
 class InvestmentDialog(
     owner: Stage,
@@ -23,10 +27,14 @@ class InvestmentDialog(
 ) : Dialog<Investment>() {
 
     private val nameField = TextField(existing?.name ?: "")
-    private val amountField = TextField(existing?.amount?.let { (it / 100.0).toString() } ?: "")
+    private val amountField = TextField(existing?.amount?.let { centimes ->
+        BigDecimal(centimes).movePointLeft(2).stripTrailingZeros().toPlainString()
+    } ?: "")
     private val datePicker = datePicker(existing?.date)
     private val startPicker = datePicker(existing?.start)
-    private val rateField = TextField(existing?.interestRate?.multiply(BigDecimal(100))?.toPlainString() ?: "")
+    private val rateField = TextField(existing?.interestRate?.let { rate ->
+        rate.multiply(BigDecimal(100)).stripTrailingZeros().toPlainString()
+    } ?: "")
     private val symbolField = TextField(existing?.symbol ?: "")
 
     init {
@@ -44,9 +52,9 @@ class InvestmentDialog(
             add(nameField, 1, 0)
             add(Label("Amount (€):"), 0, 1)
             add(amountField, 1, 1)
-            add(Label("Date (DD/MM/YYYY):"), 0, 2)
+            add(Label("Investment date:"), 0, 2)
             add(datePicker, 1, 2)
-            add(Label("Start (DD/MM/YYYY):"), 0, 3)
+            add(Label("Interest start:"), 0, 3)
             add(startPicker, 1, 3)
             add(Label("Interest Rate (%):"), 0, 4)
             add(rateField, 1, 4)
@@ -58,26 +66,46 @@ class InvestmentDialog(
         dialogPane.content = grid
         dialogPane.buttonTypes.addAll(ButtonType.OK, ButtonType.CANCEL)
 
+        // OK is only enabled when the form is valid
+        val okButton = dialogPane.lookupButton(ButtonType.OK)
+        fun refreshOkState() {
+            okButton.isDisable = !isFormValid()
+        }
+        listOf(nameField, amountField, rateField).forEach { field ->
+            field.textProperty().addListener { _, _, _ -> refreshOkState() }
+        }
+        refreshOkState()
+
         setResultConverter { buttonType ->
-            if (buttonType == ButtonType.OK) {
-                val name = nameField.text.trim().ifEmpty { "Unnamed" }
-                val amountCentimes = euroToCentimes(amountField.text) ?: 0
-                val date = datePicker.toInstantOrNow()
-                val start = startPicker.toInstantOrNow()
+            if (buttonType == ButtonType.OK && isFormValid()) {
                 val rateStr = rateField.text.trim().replace(',', '.')
-                val rate = try { percentToRate(BigDecimal(rateStr)) } catch (e: Exception) { BigDecimal.ZERO }
+                val rate = if (rateStr.isEmpty()) BigDecimal.ZERO
+                else rateStr.toBigDecimalOrNull()?.let { percentToRate(it) } ?: BigDecimal.ZERO
 
                 Investment(
                     id = existing?.id ?: UUID.randomUUID(),
-                    name = name,
-                    amount = amountCentimes,
-                    date = date,
-                    start = start,
+                    name = nameField.text.trim(),
+                    amount = euroToCentimes(amountField.text)!!,
+                    date = datePicker.toInstantOrNow(),
+                    start = startPicker.toInstantOrNow(),
                     duration = existing?.duration ?: Duration.INFINITE,
                     interestRate = rate,
                     symbol = symbolField.text.trim().ifEmpty { null }
                 )
             } else null
         }
+    }
+
+    /**
+     * Form validity: non-blank name, positive parseable amount,
+     * and a rate that is either empty (meaning 0%) or parseable.
+     */
+    private fun isFormValid(): Boolean {
+        if (nameField.text.isBlank()) return false
+        val amount = euroToCentimes(amountField.text) ?: return false
+        if (amount <= 0) return false
+        val rateStr = rateField.text.trim().replace(',', '.')
+        if (rateStr.isNotEmpty() && rateStr.toBigDecimalOrNull() == null) return false
+        return true
     }
 }

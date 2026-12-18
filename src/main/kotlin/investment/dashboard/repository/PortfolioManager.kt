@@ -56,30 +56,41 @@ class PortfolioManager {
 
     /**
      * Removes a holder from the portfolio and the valuation history of its investments.
+     *
+     * @return true if the holder was present and removed.
      */
-    fun removeHolder(holder: InvestmentHolder) {
-        portfolio.remove(holder)
-        holder.investments.forEach { valuations.remove(it.id) }
-        notifyChanged()
+    fun removeHolder(holder: InvestmentHolder): Boolean {
+        val removed = portfolio.remove(holder)
+        if (removed) {
+            holder.investments.forEach { valuations.remove(it.id) }
+            notifyChanged()
+        }
+        return removed
     }
 
     /**
      * Updates an existing holder (replacement by id).
+     *
+     * @return true if a holder with the same id was found and replaced.
      */
-    fun updateHolder(updated: InvestmentHolder) {
+    fun updateHolder(updated: InvestmentHolder): Boolean {
         val index = portfolio.indexOfFirst { it.id == updated.id }
         if (index >= 0) {
             portfolio[index] = updated
             notifyChanged()
+            return true
         }
+        return false
     }
 
     /**
      * Adds an investment to an existing holder.
+     *
+     * @return true if the holder was found and the investment added.
      */
-    fun addInvestmentToHolder(holderId: UUID, investment: Investment) {
-        val holder = portfolio.find { it.id == holderId } ?: return
-        when (holder) {
+    fun addInvestmentToHolder(holderId: UUID, investment: Investment): Boolean {
+        val holder = portfolio.find { it.id == holderId } ?: return false
+        return when (holder) {
             is InvestmentHolder.Multiple -> {
                 val updated = holder.copy(investments = holder.investments + investment)
                 updateHolder(updated)
@@ -100,10 +111,12 @@ class PortfolioManager {
 
     /**
      * Adds or replaces an investment in a holder (replacement by id).
+     *
+     * @return true if the holder was found and the investment upserted.
      */
-    fun upsertInvestment(holderId: UUID, investment: Investment) {
-        val holder = portfolio.find { it.id == holderId } ?: return
-        when (holder) {
+    fun upsertInvestment(holderId: UUID, investment: Investment): Boolean {
+        val holder = portfolio.find { it.id == holderId } ?: return false
+        return when (holder) {
             is InvestmentHolder.Multiple -> {
                 val others = holder.investments.filter { it.id != investment.id }
                 updateHolder(holder.copy(investments = others + investment))
@@ -125,35 +138,44 @@ class PortfolioManager {
 
     /**
      * Removes an investment from a holder.
+     *
+     * The holder is replaced **by index** (not via [updateHolder]) because converting
+     * a [InvestmentHolder.Multiple] down to a [InvestmentHolder.Single] changes the
+     * holder id (a Single delegates its id to the remaining investment): an id-based
+     * lookup would miss and the deletion would silently no-op.
+     *
+     * @return true if the investment was found and removed.
      */
-    fun removeInvestmentFromHolder(holderId: UUID, investmentId: UUID) {
-        val holder = portfolio.find { it.id == holderId } ?: return
+    fun removeInvestmentFromHolder(holderId: UUID, investmentId: UUID): Boolean {
+        val index = portfolio.indexOfFirst { it.id == holderId }
+        if (index < 0) return false
+        val holder = portfolio[index]
+        if (holder.investments.none { it.id == investmentId }) return false
+
         valuations.remove(investmentId)
-        when (holder) {
+        val updated: InvestmentHolder? = when (holder) {
             is InvestmentHolder.Multiple -> {
                 val remaining = holder.investments.filter { it.id != investmentId }
                 when {
-                    remaining.isEmpty() -> removeHolder(holder)
-                    remaining.size == 1 -> {
-                        // Convert to Single
-                        val updated = InvestmentHolder.Single(
-                            fiscality = holder.fiscality,
-                            investment = remaining.first()
-                        )
-                        updateHolder(updated)
-                    }
-                    else -> {
-                        val updated = holder.copy(investments = remaining)
-                        updateHolder(updated)
-                    }
+                    remaining.isEmpty() -> null // no investment left: remove the holder
+                    remaining.size == 1 -> InvestmentHolder.Single(
+                        fiscality = holder.fiscality,
+                        investment = remaining.first()
+                    )
+                    else -> holder.copy(investments = remaining)
                 }
             }
-            is InvestmentHolder.Single -> {
-                if (holder.investment.id == investmentId) {
-                    removeHolder(holder)
-                }
-            }
+            is InvestmentHolder.Single -> null // the single investment is removed: remove the holder
         }
+
+        if (updated == null) {
+            portfolio.removeAt(index)
+            holder.investments.forEach { valuations.remove(it.id) }
+        } else {
+            portfolio[index] = updated
+        }
+        notifyChanged()
+        return true
     }
 
     /**

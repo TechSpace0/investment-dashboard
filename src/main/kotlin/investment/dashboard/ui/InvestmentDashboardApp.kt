@@ -35,6 +35,11 @@ class InvestmentDashboardApp : Application() {
         // Apply theme via ThemeManager
         ThemeManager.applyTo(scene)
 
+        // Also listen for theme changes to re-apply
+        ThemeManager.addListener { _ ->
+            ThemeManager.applyTo(scene)
+        }
+
         // Setup window dragging on the custom title bar
         setupWindowDrag(root, primaryStage)
 

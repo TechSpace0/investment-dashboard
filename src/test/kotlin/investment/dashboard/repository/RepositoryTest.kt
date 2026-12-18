@@ -189,6 +189,107 @@ class PortfolioManagerTest {
 
         assertTrue(notified)
     }
+
+    // ===== Regression tests: silent-delete bug =====
+    // Converting a Multiple holder down to a Single changes the holder id
+    // (a Single delegates its id to the remaining investment), so an id-based
+    // replacement used to miss and the deletion silently no-oped.
+
+    private fun makeInvestment(name: String, amount: Int = 100_000) = Investment(
+        id = UUID.randomUUID(),
+        name = name,
+        amount = amount,
+        date = Instant.parse("2026-01-01T00:00:00Z"),
+        start = Instant.parse("2026-01-01T00:00:00Z"),
+        duration = Duration.INFINITE,
+        interestRate = BigDecimal("0.07")
+    )
+
+    private fun makeMultipleHolder(vararg investments: Investment) = InvestmentHolder.Multiple(
+        id = UUID.randomUUID(),
+        name = "PEA",
+        opened = Instant.parse("2026-01-01T00:00:00Z"),
+        fiscality = Fiscality(emptyList()),
+        investments = investments.toList()
+    )
+
+    @Test
+    fun `removing an investment from a Multiple holder down to one line must succeed`() {
+        val manager = PortfolioManager()
+        val kept = makeInvestment("ETF World")
+        val removed = makeInvestment("ETF EM")
+        val holder = makeMultipleHolder(kept, removed)
+        manager.addHolder(holder)
+
+        val result = manager.removeInvestmentFromHolder(holder.id, removed.id)
+
+        assertTrue(result, "delete should report success")
+        assertEquals(1, manager.portfolio.size, "holder must still exist")
+        val remaining = manager.portfolio.single()
+        assertTrue(remaining is InvestmentHolder.Single, "holder should be converted to Single, was $remaining")
+        assertEquals(listOf(kept.id), remaining.investments.map { it.id })
+        assertTrue(manager.getValuations(removed.id).isEmpty())
+    }
+
+    @Test
+    fun `removing the original line also works after a Single to Multiple to Single round trip`() {
+        val manager = PortfolioManager()
+        val first = makeInvestment("Livret A")
+        val holder = InvestmentHolder.Single(Fiscality(emptyList()), first)
+        manager.addHolder(holder)
+
+        // Single to Multiple (the Multiple takes the first investment id as holder id)
+        val second = makeInvestment("PEA ETF")
+        assertTrue(manager.addInvestmentToHolder(holder.id, second))
+        val multiple = manager.portfolio.single() as InvestmentHolder.Multiple
+        assertEquals(2, multiple.investments.size)
+
+        // Delete the ORIGINAL line: the remaining investment has a different id
+        // than the Multiple holder id, which the old code silently failed on.
+        assertTrue(manager.removeInvestmentFromHolder(multiple.id, first.id))
+        val remaining = manager.portfolio.single()
+        assertTrue(remaining is InvestmentHolder.Single)
+        assertEquals(listOf(second.id), remaining.investments.map { it.id })
+    }
+
+    @Test
+    fun `removing the only investment of a Single holder removes the holder`() {
+        val manager = PortfolioManager()
+        val inv = makeInvestment("Livret A")
+        val holder = InvestmentHolder.Single(Fiscality(emptyList()), inv)
+        manager.addHolder(holder)
+
+        assertTrue(manager.removeInvestmentFromHolder(holder.id, inv.id))
+        assertTrue(manager.portfolio.isEmpty())
+    }
+
+    @Test
+    fun `removing an unknown investment or holder returns false and changes nothing`() {
+        val manager = PortfolioManager()
+        val inv = makeInvestment("ETF World")
+        val holder = makeMultipleHolder(inv, makeInvestment("ETF EM"))
+        manager.addHolder(holder)
+
+        assertFalse(manager.removeInvestmentFromHolder(holder.id, UUID.randomUUID()))
+        assertFalse(manager.removeInvestmentFromHolder(UUID.randomUUID(), inv.id))
+        assertEquals(2, manager.portfolio.single().investments.size)
+    }
+
+    @Test
+    fun `updateHolder returns false instead of silently no-oping on unknown id`() {
+        val manager = PortfolioManager()
+        val holder = makeMultipleHolder(makeInvestment("ETF World"))
+        manager.addHolder(holder)
+
+        assertFalse(manager.updateHolder(makeMultipleHolder(makeInvestment("Other"))))
+        assertEquals(holder, manager.portfolio.single())
+    }
+
+    @Test
+    fun `removeHolder returns false for an unknown holder`() {
+        val manager = PortfolioManager()
+        assertFalse(manager.removeHolder(makeMultipleHolder(makeInvestment("ETF World"))))
+    }
 }
 
 class PortfolioValuationPersistenceTest {

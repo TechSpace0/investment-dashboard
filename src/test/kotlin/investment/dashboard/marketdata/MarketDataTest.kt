@@ -203,4 +203,30 @@ class MarketDataServiceTest {
         assertEquals(0, BigDecimal("0.08").compareTo(result.updated.single().appliedRate))
         assertEquals(0, BigDecimal("0.08").compareTo(manager.findInvestment(inv.id)!!.second.interestRate))
     }
+
+    @Test
+    fun `updateQuotes should collect symbol resolution failures as errors instead of throwing`() {
+        // Regression test: findSymbolByName used to be called outside the try/catch,
+        // so a network error (e.g. HTTP 429) escaped and killed the whole update
+        // with an uncaught exception on the JavaFX thread.
+        val manager = PortfolioManager()
+        val inv = Investment(UUID.randomUUID(), "QUADIENT", 29820, Instant.parse("2026-10-01T00:00:00Z"), Instant.parse("2026-10-01T00:00:00Z"), Duration.INFINITE, BigDecimal.ZERO, null)
+        manager.addHolder(InvestmentHolder.Single(Fiscality(emptyList()), inv))
+
+        val failingProvider = object : MarketDataProvider {
+            override val name = "Failing"
+            override fun resolveSymbol(query: String): String = query
+            override fun findSymbolByName(label: String): String =
+                throw MarketDataException("HTTP 429 for https://query1.finance.yahoo.com/v1/finance/search?q=$label")
+            override fun quote(symbol: String, maxDays: Int): MarketQuote =
+                throw MarketDataException("should not be called")
+        }
+
+        val result = MarketDataService.updateQuotes(manager, failingProvider, Instant.parse("2026-11-28T00:00:00Z"))
+
+        assertEquals(0, result.updated.size)
+        assertEquals(1, result.errors.size)
+        assertTrue(result.errors.single().contains("HTTP 429"), result.errors.single())
+        assertTrue(result.errors.single().contains("QUADIENT"))
+    }
 }

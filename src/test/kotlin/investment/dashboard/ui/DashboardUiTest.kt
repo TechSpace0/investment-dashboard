@@ -95,14 +95,14 @@ class DashboardUiTest : ApplicationTest() {
     @Test
     fun `theme toggle button should switch between dark and light themes`() {
         val toggleButton = lookup("#btn_theme_toggle").queryAs(Button::class.java)
-        assertEquals("🌙 Dark", toggleButton.text)
+        assertEquals("Dark", toggleButton.text)
 
         clickOn("#btn_theme_toggle")
         WaitForAsyncUtils.waitForFxEvents()
-        assertEquals("☀️ Light", toggleButton.text)
+        assertEquals("Light", toggleButton.text)
 
         clickOn("#btn_theme_toggle")
         WaitForAsyncUtils.waitForFxEvents()
-        assertEquals("🌙 Dark", toggleButton.text)
+        assertEquals("Dark", toggleButton.text)
     }
 }
