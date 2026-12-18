@@ -3,7 +3,7 @@ package investment.dashboard.model
 import jakarta.json.bind.annotation.JsonbCreator
 import jakarta.json.bind.annotation.JsonbProperty
 import java.math.BigDecimal
-import java.util.UUID
+import java.util.*
 
 /**
  * Represent the fiscality applied to an investment

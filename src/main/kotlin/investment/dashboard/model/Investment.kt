@@ -16,6 +16,7 @@ import kotlin.time.Instant
  * @property date Date at which the investment is performed
  * @property start Date from which investment start to produce interest
  * @property interestRate Coefficient to apply to [amount] to deduce interest generated each year
+ * @property symbol Optional stock code (Yahoo ticker e.g. "AI.PA", or ISIN) for price updates
  */
 data class Investment @JsonbCreator constructor(
     @JsonbProperty("id") val id: UUID,
@@ -25,4 +26,5 @@ data class Investment @JsonbCreator constructor(
     @JsonbProperty("start") val start: Instant,
     @JsonbProperty("duration") val duration: Duration,
     @JsonbProperty("interest_rate") val interestRate: BigDecimal,
+    @JsonbProperty("symbol") val symbol: String? = null,
 )

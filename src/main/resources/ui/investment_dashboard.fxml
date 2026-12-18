@@ -1,22 +1,10 @@
 <?xml version="1.0" encoding="UTF-8"?>
 
 <?import javafx.geometry.Insets?>
-<?import javafx.scene.control.Label?>
-<?import javafx.scene.control.Menu?>
-<?import javafx.scene.control.MenuBar?>
-<?import javafx.scene.control.MenuItem?>
-<?import javafx.scene.control.ScrollPane?>
-<?import javafx.scene.control.SeparatorMenuItem?>
-<?import javafx.scene.control.SplitPane?>
-<?import javafx.scene.control.TextField?>
-<?import javafx.scene.control.TreeView?>
-<?import javafx.scene.layout.AnchorPane?>
-<?import javafx.scene.layout.HBox?>
-<?import javafx.scene.layout.Pane?>
-<?import javafx.scene.layout.VBox?>
+<?import javafx.scene.control.*?>
+<?import javafx.scene.layout.*?>
 <?import javafx.scene.paint.Color?>
 <?import javafx.scene.text.Font?>
-
 <VBox prefHeight="600.0" prefWidth="900.0" xmlns="http://javafx.com/javafx/26" xmlns:fx="http://javafx.com/fxml/1" fx:controller="investment.dashboard.ui.InvestmentDashboardController">
   <children>
     <MenuBar VBox.vgrow="NEVER">
@@ -26,6 +14,9 @@
             <MenuItem fx:id="menu_new" mnemonicParsing="false" text="New" />
             <MenuItem fx:id="menu_open" mnemonicParsing="false" text="Open…" />
             <Menu fx:id="menu_open_recent" mnemonicParsing="false" text="Open Recent" />
+            <MenuItem fx:id="menu_import_statement" mnemonicParsing="false" text="Import Bank Statement (CSV)…" />
+            <MenuItem fx:id="menu_import_fortuneo" mnemonicParsing="false" text="Import Fortuneo Account (operations CSV)…" />
+            <MenuItem fx:id="menu_update_prices" mnemonicParsing="false" text="Update Prices (Yahoo)…" />
             <SeparatorMenuItem mnemonicParsing="false" />
             <MenuItem fx:id="menu_close" mnemonicParsing="false" text="Close" />
             <MenuItem fx:id="menu_save" mnemonicParsing="false" text="Save" />
@@ -38,6 +29,7 @@
           <items>
             <MenuItem fx:id="menu_add_holder" mnemonicParsing="false" text="Add Investment Holder…" />
             <MenuItem fx:id="menu_add_investment" mnemonicParsing="false" text="Add Investment…" />
+            <MenuItem fx:id="menu_add_valuation" mnemonicParsing="false" text="Add Valuation Point…" />
             <MenuItem fx:id="menu_edit" mnemonicParsing="false" text="Edit Selected…" />
             <MenuItem fx:id="menu_delete" mnemonicParsing="false" text="Delete Selected" />
             <SeparatorMenuItem mnemonicParsing="false" />
@@ -64,7 +56,7 @@
       <items>
         <VBox prefHeight="200.0" prefWidth="250.0">
           <children>
-            <ScrollPane prefHeight="-1.0" prefWidth="-1.0" VBox.vgrow="ALWAYS">
+            <ScrollPane fitToHeight="true" fitToWidth="true" prefHeight="-1.0" prefWidth="-1.0" VBox.vgrow="ALWAYS">
               <content>
                 <AnchorPane>
                   <children>
@@ -83,12 +75,7 @@
             </HBox>
           </children>
         </VBox>
-        <ScrollPane prefHeight="-1.0" prefWidth="-1.0">
-          <content>
-            <AnchorPane fx:id="graph_container" id="Content" minHeight="-1.0" minWidth="-1.0">
-            </AnchorPane>
-          </content>
-        </ScrollPane>
+        <AnchorPane fx:id="graph_container" id="Content" minHeight="-1.0" minWidth="-1.0" />
       </items>
     </SplitPane>
     <HBox id="HBox" alignment="CENTER_LEFT" spacing="5.0" VBox.vgrow="NEVER">

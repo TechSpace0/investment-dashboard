@@ -24,8 +24,17 @@ dependencies {
     runtimeOnly(libs.bundles.json.runtime)
 
     testImplementation(libs.bundles.test.impl)
+    testImplementation(libs.bundles.test.ui)
 }
 
 tasks.test {
     useJUnitPlatform()
+    // Headless JavaFX (Monocle) so TestFX UI tests can run without a display
+    systemProperty("testfx.headless", "true")
+    systemProperty("testfx.robot", "glass")
+    systemProperty("glass.platform", "Monocle")
+    systemProperty("monocle.platform", "Headless")
+    systemProperty("prism.order", "sw")
+    systemProperty("prism.text", "t2k")
+    systemProperty("java.awt.headless", "true")
 }

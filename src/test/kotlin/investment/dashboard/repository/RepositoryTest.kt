@@ -3,6 +3,7 @@ package investment.dashboard.repository
 import investment.dashboard.model.Fiscality
 import investment.dashboard.model.Investment
 import investment.dashboard.model.InvestmentHolder
+import investment.dashboard.model.ValuationPoint
 import org.junit.jupiter.api.Assertions.*
 import org.junit.jupiter.api.Test
 import org.junit.jupiter.api.assertThrows
@@ -148,6 +149,30 @@ class PortfolioManagerTest {
     }
 
     @Test
+    fun `upsertInvestment should replace investment in Single holder without removing it`() {
+        val manager = PortfolioManager()
+        val inv = Investment(
+            id = UUID.randomUUID(),
+            name = "Livret A",
+            amount = 1000,
+            date = Instant.parse("2026-01-01T00:00:00Z"),
+            start = Instant.parse("2026-01-01T00:00:00Z"),
+            duration = Duration.INFINITE,
+            interestRate = BigDecimal("0.03")
+        )
+        val holder = InvestmentHolder.Single(Fiscality(emptyList()), inv)
+        manager.addHolder(holder)
+
+        // Edit: same id, new amount (simulates handleEdit)
+        manager.upsertInvestment(holder.id, inv.copy(amount = 2500, name = "Livret A"))
+
+        val updated = manager.findHolder(holder.id)
+        assertNotNull(updated)
+        assertTrue(updated is InvestmentHolder.Single)
+        assertEquals(2500, updated!!.investments.single().amount)
+    }
+
+    @Test
     fun `listener should be notified on changes`() {
         val manager = PortfolioManager()
         var notified = false
@@ -163,5 +188,96 @@ class PortfolioManagerTest {
         manager.addHolder(holder)
 
         assertTrue(notified)
+    }
+}
+
+class PortfolioValuationPersistenceTest {
+
+    @TempDir
+    lateinit var tempDir: Path
+
+    private fun samplePortfolio(): List<InvestmentHolder> = listOf(
+        InvestmentHolder.Multiple(
+            id = UUID.randomUUID(),
+            name = "Livret CMB",
+            opened = Instant.parse("2020-01-01T00:00:00Z"),
+            fiscality = Fiscality(listOf(Fiscality.Tax(UUID.randomUUID(), "Flat tax", BigDecimal("0.30")))),
+            investments = listOf(
+                Investment(
+                    id = UUID.randomUUID(),
+                    name = "Livret CMB",
+                    amount = 21000,
+                    date = Instant.parse("2025-10-16T00:00:00Z"),
+                    start = Instant.parse("2025-10-16T00:00:00Z"),
+                    duration = Duration.INFINITE,
+                    interestRate = BigDecimal.ZERO
+                )
+            )
+        )
+    )
+
+    @Test
+    fun `save and load with valuations should roundtrip by investment id`() {
+        val repository = PortfolioRepository()
+        val portfolio = samplePortfolio()
+        val investmentId = portfolio[0].investments[0].id
+        val valuations = mapOf(
+            investmentId to listOf(
+                ValuationPoint(Instant.parse("2026-01-01T00:00:00Z"), 21421, 21000, "INTERETS 2025"),
+                ValuationPoint(Instant.parse("2026-11-28T00:00:00Z"), 25000, 21000, "Valorisation manuelle")
+            )
+        )
+        val file = tempDir.resolve("with_valuations.json").toFile()
+
+        repository.save(portfolio, valuations, file)
+        val data = repository.loadData(file)
+
+        assertEquals(1, data.holders.size)
+        assertEquals(1, data.valuations!!.size)
+        assertEquals(investmentId, data.valuations[0].investmentId)
+        assertEquals(2, data.valuations[0].points.size)
+        assertEquals(21421, data.valuations[0].points[0].value)
+        assertEquals(421, data.valuations[0].points[0].gains)
+        assertEquals("Valorisation manuelle", data.valuations[0].points[1].note)
+    }
+
+    @Test
+    fun `file without valuations key should load with null valuations`() {
+        val repository = PortfolioRepository()
+        val jsonWithoutValuations = """
+            {
+              "holders": [
+                {
+                  "@type": "multiple",
+                  "id": "11111111-1111-1111-1111-111111111111",
+                  "name": "PEA",
+                  "opened": "2026-10-06T00:00:00Z",
+                  "fiscality": { "taxes": [] },
+                  "investments": []
+                }
+              ]
+            }
+        """.trimIndent()
+        val file = tempDir.resolve("no_valuations_key.json").toFile()
+        file.writeText(jsonWithoutValuations)
+
+        val data = repository.loadData(file)
+        assertEquals(1, data.holders.size)
+        assertEquals("PEA", data.holders[0].name)
+        assertNull(data.valuations)
+    }
+
+    @Test
+    fun `save without valuations should not write the key`() {
+        val repository = PortfolioRepository()
+        val file = tempDir.resolve("no_valuations.json").toFile()
+
+        repository.save(samplePortfolio(), file)
+        val text = file.readText()
+        assertFalse(text.contains("valuations"))
+
+        // Et le fichier reste rechargeable
+        val data = repository.loadData(file)
+        assertNull(data.valuations)
     }
 }

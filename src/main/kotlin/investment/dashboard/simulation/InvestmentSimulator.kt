@@ -11,12 +11,12 @@ import kotlin.time.toJavaInstant
 import kotlin.time.toKotlinInstant
 
 /**
- * Résultat d'une simulation pour un investissement à une date donnée.
+ * Result of a simulation for an investment at a given date.
  *
- * @property date Date du point de simulation
- * @property capital Capital à cette date (en centimes)
- * @property interest Intérêts cumulés à cette date (en centimes)
- * @property tax Impôts cumulés à payer à cette date (en centimes)
+ * @property date Simulation point date
+ * @property capital Capital at that date (in centimes)
+ * @property interest Cumulative interest at that date (in centimes)
+ * @property tax Cumulative tax payable at that date (in centimes)
  */
 data class SimulationPoint(
     val date: Instant,
@@ -26,13 +26,13 @@ data class SimulationPoint(
 )
 
 /**
- * Résultat complet d'une simulation pour un holder.
+ * Complete simulation result for a holder.
  *
- * @property holderName Nom du holder simulé
- * @property points Liste des points de simulation chronologiques
- * @property finalCapital Capital final (en centimes)
- * @property totalInterest Intérêts totaux générés (en centimes)
- * @property totalTax Impôts totaux à payer (en centimes)
+ * @property holderName Name of the simulated holder
+ * @property points Chronological simulation points
+ * @property finalCapital Final capital (in centimes)
+ * @property totalInterest Total generated interest (in centimes)
+ * @property totalTax Total tax payable (in centimes)
  */
 data class HolderSimulationResult(
     val holderName: String,
@@ -43,12 +43,12 @@ data class HolderSimulationResult(
 )
 
 /**
- * Résultat complet d'une simulation de portfolio.
+ * Complete result of a portfolio simulation.
  *
- * @property results Résultats par holder
- * @property finalCapital Capital total final (en centimes)
- * @property totalInterest Intérêts totaux générés (en centimes)
- * @property totalTax Impôts totaux à payer (en centimes)
+ * @property results Results per holder
+ * @property finalCapital Total final capital (in centimes)
+ * @property totalInterest Total generated interest (in centimes)
+ * @property totalTax Total tax payable (in centimes)
  */
 data class PortfolioSimulationResult(
     val results: List<HolderSimulationResult>,
@@ -58,15 +58,15 @@ data class PortfolioSimulationResult(
 )
 
 /**
- * Simulateur générique d'investissements.
+ * Generic investment simulator.
  *
- * Projette l'évolution d'un [InvestmentPortfolio] sur une période donnée
- * en appliquant les taux d'intérêt et la fiscalité de chaque holder.
+ * Projects the evolution of an [InvestmentPortfolio] over a given period
+ * by applying each holder's interest rates and fiscality.
  *
- * @property portfolio Le portfolio à simuler
- * @property start Date de début de la simulation
- * @property end Date de fin de la simulation
- * @property stepMonths Nombre de mois entre deux points de simulation (par défaut: 1 mois)
+ * @property portfolio The portfolio to simulate
+ * @property start Simulation start date
+ * @property end Simulation end date
+ * @property stepMonths Number of months between two simulation points (default: 1 month)
  */
 class InvestmentSimulator(
     private val portfolio: InvestmentPortfolio,
@@ -76,11 +76,11 @@ class InvestmentSimulator(
 ) {
 
     /**
-     * Simule un investissement individuel.
+     * Simulates an individual investment.
      *
-     * @param investment L'investissement à simuler
-     * @param fiscality La fiscalité applicable
-     * @return La liste des points de simulation chronologiques
+     * @param investment The investment to simulate
+     * @param fiscality The applicable fiscality
+     * @return The chronological simulation points
      */
     fun simulateInvestment(investment: Investment, fiscality: Fiscality): List<SimulationPoint> {
         val points = mutableListOf<SimulationPoint>()
@@ -89,31 +89,31 @@ class InvestmentSimulator(
         var totalInterest = 0L
         var totalTax = 0L
 
-        // Taux d'intérêt annuel sous forme de coefficient (ex: 0.1 pour 10%)
+        // Annual interest rate as a coefficient (e.g. 0.1 for 10%)
         val annualRate = investment.interestRate.toDouble()
         val monthlyRate = annualRate / 12.0
 
-        // Taux de taxe total
+        // Total tax rate
         val totalTaxRate = fiscality.taxes.sumOf { it.rate.toDouble() }
 
-        // Conversion en java.time pour les calculs de date
+        // Conversion to java.time for date calculations
         var currentDate = start.toJavaInstant().atOffset(ZoneOffset.UTC).toLocalDate()
         val endDate = end.toJavaInstant().atOffset(ZoneOffset.UTC).toLocalDate()
 
-        // Point initial
+        // Initial point
         points.add(SimulationPoint(start, capital, 0L, 0L))
 
         while (currentDate < endDate) {
-            // Calcul des intérêts mensuels
+            // Monthly interest calculation
             val monthInterest = (capital * monthlyRate).toLong()
             totalInterest += monthInterest
             capital += monthInterest
 
-            // Calcul de la taxe sur les intérêts du mois
+            // Tax on the month's interest
             val monthTax = (monthInterest * totalTaxRate).toLong()
             totalTax += monthTax
 
-            // Avancer d'un mois
+            // Move forward one month
             currentDate = currentDate.plusMonths(stepMonths.toLong())
             val instant = currentDate.atStartOfDay(ZoneOffset.UTC).toInstant().toKotlinInstant()
 
@@ -124,7 +124,7 @@ class InvestmentSimulator(
     }
 
     /**
-     * Simule un holder complet (tous ses investissements).
+     * Simulates a complete holder (all its investments).
      */
     fun simulateHolder(holder: InvestmentHolder): HolderSimulationResult {
         val allPoints = mutableListOf<SimulationPoint>()
@@ -134,7 +134,7 @@ class InvestmentSimulator(
             allPoints.addAll(invPoints)
         }
 
-        // Agréger les points par date
+        // Aggregate points by date
         val aggregated = allPoints
             .groupBy { it.date }
             .map { (date, points) ->
@@ -159,7 +159,7 @@ class InvestmentSimulator(
     }
 
     /**
-     * Simule le portfolio entier.
+     * Simulates the whole portfolio.
      */
     fun simulatePortfolio(): PortfolioSimulationResult {
         val results = portfolio.map { simulateHolder(it) }
@@ -173,7 +173,7 @@ class InvestmentSimulator(
     }
 
     /**
-     * Calcule le taux de rendement annualisé (CAGR) pour un holder.
+     * Computes the annualized rate of return (CAGR) for a holder.
      */
     fun calculateCAGR(result: HolderSimulationResult): Double {
         if (result.points.size < 2) return 0.0
@@ -193,13 +193,13 @@ class InvestmentSimulator(
     }
 
     /**
-     * Calcule le montant total investi (somme des montants initiaux).
+     * Computes the total invested amount (sum of initial amounts).
      */
     fun totalInvested(): Long = portfolio.sumOf { it.amount.toLong() }
 
     companion object {
         /**
-         * Formate un montant en centimes vers une chaîne en euros.
+         * Formats an amount in centimes into a euro string.
          */
         fun formatEuro(centimes: Long): String {
             val euros = centimes / 100.0
@@ -208,7 +208,7 @@ class InvestmentSimulator(
         }
 
         /**
-         * Formate un pourcentage.
+         * Formats a percentage.
          */
         fun formatPercent(rate: Double): String {
             return String.format(java.util.Locale.US, "%,.2f %%", rate).replace(".", ",")

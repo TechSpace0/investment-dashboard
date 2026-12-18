@@ -8,10 +8,10 @@ import kotlin.time.Instant
 import kotlin.time.toJavaInstant
 
 /**
- * Axe personnalisé JavaFX pour afficher des [Instant] (dates) sur un graphique.
+ * Custom JavaFX axis to display [Instant] values (dates) on a chart.
  *
- * @param range Plage initiale de l'axe
- * @param formatter Formateur pour les labels des ticks
+ * @param range Initial axis range
+ * @param formatter Formatter for tick labels
  */
 class InstantAxis(
     range: ClosedRange<Instant>,
@@ -31,7 +31,7 @@ class InstantAxis(
     }
 
     /**
-     * Met à jour la plage de l'axe publiquement.
+     * Updates the axis range publicly.
      */
     fun updateRange(newRange: ClosedRange<Instant>, length: Double = range.length) {
         this.range = Range(newRange, length)
@@ -74,7 +74,7 @@ class InstantAxis(
     }
 
     /**
-     * Plage de l'axe avec sa longueur d'affichage.
+     * Axis range with its display length.
      */
     data class Range(val range: ClosedRange<Instant>, val length: Double) {
         val start: Instant by range::start

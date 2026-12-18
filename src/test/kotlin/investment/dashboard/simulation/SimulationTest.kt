@@ -6,7 +6,7 @@ import investment.dashboard.model.InvestmentHolder
 import org.junit.jupiter.api.Assertions.*
 import org.junit.jupiter.api.Test
 import java.math.BigDecimal
-import java.util.UUID
+import java.util.*
 import kotlin.time.Duration
 import kotlin.time.Instant
 
@@ -191,5 +191,34 @@ class InvestmentSimulatorTest {
     fun `formatPercent should format percentage correctly`() {
         assertEquals("8,50 %", InvestmentSimulator.formatPercent(8.5))
         assertEquals("0,00 %", InvestmentSimulator.formatPercent(0.0))
+    }
+}
+
+class ZeroRateProlongationTest {
+
+    @Test
+    fun `investment with zero rate should be prolonged flat until the end without interest`() {
+        // Case of the "invested capital" line created by a statement import (rate 0)
+        val inv = Investment(
+            id = UUID.randomUUID(),
+            name = "Livret CMB",
+            amount = 2244273,
+            date = Instant.parse("2026-10-01T00:00:00Z"),
+            start = Instant.parse("2026-10-01T00:00:00Z"),
+            duration = Duration.INFINITE,
+            interestRate = BigDecimal.ZERO
+        )
+        val start = Instant.parse("2026-10-01T00:00:00Z")
+        val end = Instant.parse("2036-10-01T00:00:00Z")
+        val simulator = InvestmentSimulator(listOf(InvestmentHolder.Single(Fiscality(emptyList()), inv)), start, end, 1)
+        val points = simulator.simulateInvestment(inv, Fiscality(emptyList()))
+
+        // Extended flat until the end
+        assertEquals(end, points.last().date)
+        assertTrue(points.size > 100) // ~120 months
+        // Without applying a rate: constant capital, no interest, no tax
+        assertTrue(points.all { it.capital == 2244273L }, "constant capital expected")
+        assertTrue(points.all { it.interest == 0L })
+        assertTrue(points.all { it.tax == 0L })
     }
 }

@@ -5,7 +5,7 @@ import kotlin.time.Duration
 import kotlin.time.Instant
 
 /**
- * Adaptateur JSON-B pour convertir [Instant] en chaîne ISO-8601 et inversement.
+ * JSON-B adapter to convert [Instant] to an ISO-8601 string and back.
  */
 class InstantAdapter : JsonbAdapter<Instant, String> {
     override fun adaptToJson(instant: Instant): String = instant.toString()
@@ -13,7 +13,7 @@ class InstantAdapter : JsonbAdapter<Instant, String> {
 }
 
 /**
- * Adaptateur JSON-B pour convertir [Duration] en chaîne ISO-8601 et inversement.
+ * JSON-B adapter to convert [Duration] to an ISO-8601 string and back.
  */
 class DurationAdapter : JsonbAdapter<Duration, String> {
     override fun adaptToJson(duration: Duration): String = duration.toIsoString()

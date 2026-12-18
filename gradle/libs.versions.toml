@@ -15,6 +15,9 @@ yasson = "3.0.5"
 junit = "5.12.2"
 kotlin-test = "2.4.20"
 
+testfx = "4.0.18"
+openjfx-monocle = "21.0.2"
+
 [libraries]
 # https://mvnrepository.com/artifact/org.apache.logging.log4j/log4j-api
 log4j-api-java = { module = "org.apache.logging.log4j:log4j-api", version.ref = "log4j" }
@@ -37,6 +40,13 @@ junit-jupiter = { module = "org.junit.jupiter:junit-jupiter", version.ref = "jun
 # https://mvnrepository.com/artifact/org.jetbrains.kotlin/kotlin-test
 kotlin-test = { module = "org.jetbrains.kotlin:kotlin-test", version.ref = "kotlin-test" }
 
+# https://mvnrepository.com/artifact/org.testfx/testfx-core
+testfx-core = { module = "org.testfx:testfx-core", version.ref = "testfx" }
+# https://mvnrepository.com/artifact/org.testfx/testfx-junit5
+testfx-junit5 = { module = "org.testfx:testfx-junit5", version.ref = "testfx" }
+# https://mvnrepository.com/artifact/org.testfx/openjfx-monocle (headless UI tests)
+openjfx-monocle = { module = "org.testfx:openjfx-monocle", version.ref = "openjfx-monocle" }
+
 [bundles]
 log4j-api = ["log4j-api-java", "log4j-api-kotlin"]
 log4j-runtime = ["log4j-core"]
@@ -45,6 +55,7 @@ json-api = ["json-processing-api", "json-binding-api"]
 json-runtime = ["parsson", "yasson"]
 
 test-impl = ["junit-jupiter", "kotlin-test"]
+test-ui = ["testfx-core", "testfx-junit5", "openjfx-monocle"]
 
 [plugins]
 # https://mvnrepository.com/artifact/org.jetbrains.kotlin/kotlin-gradle-plugin

@@ -1,7 +1,6 @@
 package investment.dashboard.ui
 
 import investment.dashboard.model.Fiscality
-import investment.dashboard.model.Investment
 import investment.dashboard.model.InvestmentHolder
 import javafx.geometry.Insets
 import javafx.scene.control.*
@@ -10,13 +9,10 @@ import javafx.scene.layout.VBox
 import javafx.stage.Modality
 import javafx.stage.Stage
 import java.math.BigDecimal
-import java.util.UUID
-import kotlin.time.Clock
-import kotlin.time.Duration
-import kotlin.time.Instant
+import java.util.*
 
 /**
- * Boîte de dialogue pour créer ou modifier un [InvestmentHolder].
+ * Dialog to create or edit an [InvestmentHolder].
  */
 class InvestmentHolderDialog(
     owner: Stage,
@@ -24,7 +20,7 @@ class InvestmentHolderDialog(
 ) : Dialog<InvestmentHolder>() {
 
     private val nameField = TextField(existing?.name ?: "")
-    private val openedField = TextField(existing?.opened?.toString() ?: Clock.System.now().toString())
+    private val openedPicker = datePicker(existing?.opened)
     private val taxNameField = TextField("")
     private val taxRateField = TextField("")
     private val taxesList = ListView<String>()
@@ -37,7 +33,7 @@ class InvestmentHolderDialog(
         initOwner(owner)
         initModality(Modality.APPLICATION_MODAL)
 
-        // Pré-remplir les taxes si édition
+        // Pre-fill taxes when editing
         existing?.fiscality?.taxes?.let { taxes.addAll(it) }
         refreshTaxesList()
 
@@ -48,8 +44,8 @@ class InvestmentHolderDialog(
 
             add(Label("Name:"), 0, 0)
             add(nameField, 1, 0)
-            add(Label("Opened (ISO-8601):"), 0, 1)
-            add(openedField, 1, 1)
+            add(Label("Opened (DD/MM/YYYY):"), 0, 1)
+            add(openedPicker, 1, 1)
             add(Label("Taxes:"), 0, 2)
 
             val taxBox = VBox(5.0).apply {
@@ -66,7 +62,7 @@ class InvestmentHolderDialog(
                             val rateStr = taxRateField.text.trim().replace(',', '.')
                             if (name.isNotEmpty() && rateStr.isNotEmpty()) {
                                 try {
-                                    val rate = BigDecimal(rateStr) / BigDecimal(100)
+                                    val rate = percentToRate(BigDecimal(rateStr))
                                     taxes.add(Fiscality.Tax(UUID.randomUUID(), name, rate))
                                     refreshTaxesList()
                                     taxNameField.clear()
@@ -90,13 +86,13 @@ class InvestmentHolderDialog(
         setResultConverter { buttonType ->
             if (buttonType == ButtonType.OK) {
                 val name = nameField.text.trim()
-                val opened = try { Instant.parse(openedField.text.trim()) } catch (e: Exception) { Clock.System.now() }
+                val opened = openedPicker.toInstantOrNow()
 
                 if (existing is InvestmentHolder.Multiple) {
                     existing.copy(name = name, opened = opened, fiscality = Fiscality(taxes.toList()))
                 } else if (existing is InvestmentHolder.Single) {
-                    // Garder le type Single, mais on ne peut pas changer son nom ici directement
-                    // car Single utilise le nom de l'investissement. On crée un Multiple à la place.
+                    // Keep the Single type semantics: a Single holder uses its investment's name,
+                    // so editing it here produces a Multiple instead.
                     InvestmentHolder.Multiple(
                         id = existing.id,
                         name = name,
@@ -120,70 +116,5 @@ class InvestmentHolderDialog(
     private fun refreshTaxesList() {
         taxesList.items.clear()
         taxesList.items.addAll(taxes.map { "${it.name}: ${it.rate.multiply(BigDecimal(100))}%" })
-    }
-}
-
-/**
- * Boîte de dialogue pour créer ou modifier un [Investment].
- */
-class InvestmentDialog(
-    owner: Stage,
-    private val holderId: UUID,
-    private val existing: Investment? = null
-) : Dialog<Investment>() {
-
-    private val nameField = TextField(existing?.name ?: "")
-    private val amountField = TextField(existing?.amount?.let { (it / 100.0).toString() } ?: "")
-    private val dateField = TextField(existing?.date?.toString() ?: Clock.System.now().toString())
-    private val startField = TextField(existing?.start?.toString() ?: Clock.System.now().toString())
-    private val rateField = TextField(existing?.interestRate?.multiply(BigDecimal(100))?.toPlainString() ?: "")
-
-    init {
-        title = if (existing == null) "New Investment" else "Edit Investment"
-        headerText = if (existing == null) "Add a new investment" else "Edit ${existing.name}"
-        initOwner(owner)
-        initModality(Modality.APPLICATION_MODAL)
-
-        val grid = GridPane().apply {
-            hgap = 10.0
-            vgap = 10.0
-            padding = Insets(20.0)
-
-            add(Label("Name:"), 0, 0)
-            add(nameField, 1, 0)
-            add(Label("Amount (€):"), 0, 1)
-            add(amountField, 1, 1)
-            add(Label("Date (ISO-8601):"), 0, 2)
-            add(dateField, 1, 2)
-            add(Label("Start (ISO-8601):"), 0, 3)
-            add(startField, 1, 3)
-            add(Label("Interest Rate (%):"), 0, 4)
-            add(rateField, 1, 4)
-        }
-
-        dialogPane.content = grid
-        dialogPane.buttonTypes.addAll(ButtonType.OK, ButtonType.CANCEL)
-
-        setResultConverter { buttonType ->
-            if (buttonType == ButtonType.OK) {
-                val name = nameField.text.trim().ifEmpty { "Unnamed" }
-                val amountEuros = amountField.text.trim().replace(',', '.').toDoubleOrNull() ?: 0.0
-                val amountCentimes = (amountEuros * 100).toInt()
-                val date = try { Instant.parse(dateField.text.trim()) } catch (e: Exception) { Clock.System.now() }
-                val start = try { Instant.parse(startField.text.trim()) } catch (e: Exception) { date }
-                val rateStr = rateField.text.trim().replace(',', '.')
-                val rate = try { BigDecimal(rateStr) / BigDecimal(100) } catch (e: Exception) { BigDecimal.ZERO }
-
-                Investment(
-                    id = existing?.id ?: UUID.randomUUID(),
-                    name = name,
-                    amount = amountCentimes,
-                    date = date,
-                    start = start,
-                    duration = existing?.duration ?: Duration.INFINITE,
-                    interestRate = rate
-                )
-            } else null
-        }
     }
 }

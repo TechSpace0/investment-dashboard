@@ -1,9 +1,9 @@
 package investment.dashboard.model
 
-import org.junit.jupiter.api.Assertions.*
+import org.junit.jupiter.api.Assertions.assertEquals
 import org.junit.jupiter.api.Test
 import java.math.BigDecimal
-import java.util.UUID
+import java.util.*
 import kotlin.time.Duration
 import kotlin.time.Instant
 

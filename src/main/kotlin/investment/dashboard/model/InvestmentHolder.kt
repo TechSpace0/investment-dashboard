@@ -4,7 +4,7 @@ import jakarta.json.bind.annotation.JsonbCreator
 import jakarta.json.bind.annotation.JsonbProperty
 import jakarta.json.bind.annotation.JsonbSubtype
 import jakarta.json.bind.annotation.JsonbTypeInfo
-import java.util.UUID
+import java.util.*
 import kotlin.time.Instant
 
 /**

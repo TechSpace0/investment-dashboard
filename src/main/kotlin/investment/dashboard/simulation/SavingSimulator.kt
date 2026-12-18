@@ -3,19 +3,19 @@ package investment.dashboard.simulation
 import java.time.LocalDate
 
 /**
- * Simulateur d'épargne avec intérêts composés et fiscalité.
+ * Savings simulator with compound interest and taxation.
  *
- * Calcule l'évolution d'un capital sur plusieurs années en prenant en compte :
- * - les versements mensuels
- * - les intérêts composés mensuels
- * - un plafond d'investissement (PEA-PME)
- * - la fiscalité sur les intérêts générés
+ * Computes the evolution of a capital over several years, taking into account:
+ * - monthly contributions
+ * - monthly compound interest
+ * - an investment cap (PEA-PME)
+ * - taxation on generated interest
  *
- * @property savingPerMonth Montant épargné chaque mois (en euros)
- * @property interestRate Taux d'intérêt annuel brut (en pourcentage, ex: 8.0 pour 8%)
- * @property interestTax Taux d'imposition sur les intérêts (en pourcentage)
- * @property timeToInvest Délai en mois avant que les versements ne produisent des intérêts
- * @property output Destination de la sortie (console, fichier, etc.)
+ * @property savingPerMonth Amount saved each month (in euros)
+ * @property interestRate Gross annual interest rate (in percent, e.g. 8.0 for 8%)
+ * @property interestTax Tax rate on interest (in percent)
+ * @property timeToInvest Delay in months before contributions start producing interest
+ * @property output Output destination (console, file, etc.)
  */
 class SavingSimulator(
     private val savingPerMonth: Double,
@@ -26,16 +26,16 @@ class SavingSimulator(
 ) {
 
     companion object {
-        /** Plafond d'investissement PEA-PME en euros */
+        /** PEA-PME investment cap in euros */
         const val PEA_PME_MAX_INVEST = 225_000.0
     }
 
     /**
-     * Lance la simulation.
+     * Runs the simulation.
      *
-     * @param initialCapital Capital de départ (en euros)
-     * @param startYear Année de début de la simulation (par défaut: année courante)
-     * @param yearsToSimulate Nombre d'années à simuler
+     * @param initialCapital Starting capital (in euros)
+     * @param startYear Simulation start year (default: current year)
+     * @param yearsToSimulate Number of years to simulate
      */
     fun compute(initialCapital: Double, startYear: Int = LocalDate.now().year, yearsToSimulate: Int) {
         appendLine("-------- Saving simulation --------")
