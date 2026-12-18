@@ -21,17 +21,21 @@ class DashboardUiTest : ApplicationTest() {
     }
 
     @Test
-    fun `window should show menu bar, search field, chart and ready status`() {
+    fun `window should show menu bar, toolbar, search field, chart and ready status`() {
         assertNotNull(lookup(".menu-bar").query())
+        assertNotNull(lookup(".tool-bar").query())
         assertNotNull(lookup("#search_field").queryAs(TextField::class.java))
         assertNotNull(lookup("#investment_list").queryAs(TreeView::class.java))
         assertNotNull(lookup(".chart").queryAs(LineChart::class.java))
+        assertNotNull(lookup("#btn_add_holder").queryAs(Button::class.java))
+        assertNotNull(lookup("#btn_add_investment").queryAs(Button::class.java))
+        assertNotNull(lookup("#btn_theme_toggle").queryAs(Button::class.java))
         assertEquals("Ready", lookup("#status_left").queryAs(Label::class.java).text)
     }
 
     @Test
-    fun `adding a holder through the Edit menu should update the tree and the status bar`() {
-        clickOn("Edit").clickOn("Add Investment Holder…")
+    fun `adding a holder through the toolbar button should update the tree and the status bar`() {
+        clickOn("#btn_add_holder")
 
         // The dialog is open: check its header and fill the name field
         assertEquals(
@@ -51,13 +55,13 @@ class DashboardUiTest : ApplicationTest() {
         // Selecting the tree item shows its details
         clickOn(".tree-cell")
         WaitForAsyncUtils.waitForFxEvents()
-        val details = lookup("#detail_label").queryAs(Label::class.java).text
-        assertTrue(details.contains("Holder: PEA Test"), details)
+        val detailTitle = lookup("#detail_title").queryAs(Label::class.java).text
+        assertTrue(detailTitle.contains("PEA Test"), detailTitle)
     }
 
     @Test
     fun `search field should filter the investment tree`() {
-        clickOn("Edit").clickOn("Add Investment Holder…")
+        clickOn("#btn_add_holder")
         val nameField = lookup(".dialog-pane .text-field").queryAll<TextField>().first()
         interact { nameField.text = "PEA Test" }
         clickOn(lookup(".dialog-pane .button").queryAll<Button>().first { it.isDefaultButton })
@@ -79,12 +83,26 @@ class DashboardUiTest : ApplicationTest() {
 
     @Test
     fun `cancelling the holder dialog should leave the portfolio empty`() {
-        clickOn("Edit").clickOn("Add Investment Holder…")
+        clickOn("#btn_add_holder")
         clickOn(lookup(".dialog-pane .button").queryAll<Button>().first { it.isCancelButton })
         WaitForAsyncUtils.waitForFxEvents()
 
         val tree = lookup("#investment_list").queryAs(TreeView::class.java) as TreeView<TreeNode>
         assertEquals(0, tree.root.children.size)
         assertEquals("Ready", lookup("#status_left").queryAs(Label::class.java).text)
+    }
+
+    @Test
+    fun `theme toggle button should switch between dark and light themes`() {
+        val toggleButton = lookup("#btn_theme_toggle").queryAs(Button::class.java)
+        assertEquals("🌙 Dark", toggleButton.text)
+
+        clickOn("#btn_theme_toggle")
+        WaitForAsyncUtils.waitForFxEvents()
+        assertEquals("☀️ Light", toggleButton.text)
+
+        clickOn("#btn_theme_toggle")
+        WaitForAsyncUtils.waitForFxEvents()
+        assertEquals("🌙 Dark", toggleButton.text)
     }
 }

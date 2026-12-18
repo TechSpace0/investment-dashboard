@@ -79,7 +79,8 @@ class TreeNodeDisplayTest {
 
         val gainsCentimes = 2335342 - 3000000 // current gain = value - current amount
         val sign = if (gainsCentimes >= 0) "+" else ""
-        assertTrue(text.contains("value ${String.format("%,.2f", 2335342 / 100.0)}"), text)
+        // New format: "name  —  invested → value (gain) @ rate%"
+        assertTrue(text.contains(String.format("%,.2f", 2335342 / 100.0)), text)
         assertTrue(text.contains("($sign${String.format("%,.2f", gainsCentimes / 100.0)}"), text)
         // and not the old snapshot (which gave +910.69 EUR)
         assertTrue(!text.contains(String.format("%,.2f", 91069 / 100.0)), text)

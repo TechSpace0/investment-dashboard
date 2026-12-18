@@ -20,6 +20,7 @@ import javafx.scene.chart.NumberAxis
 import javafx.scene.chart.XYChart
 import javafx.scene.control.*
 import javafx.scene.layout.AnchorPane
+import javafx.scene.layout.HBox
 import javafx.stage.FileChooser
 import javafx.stage.Stage
 import java.io.File
@@ -34,7 +35,7 @@ import kotlin.time.Instant
 /**
  * Main controller of the Investment Dashboard application.
  *
- * Handles the portfolio display, the chart, the menus and user interactions.
+ * Handles the portfolio display, the chart, contextual menus, toolbar and user interactions.
  */
 class InvestmentDashboardController : Initializable {
 
@@ -44,25 +45,31 @@ class InvestmentDashboardController : Initializable {
     @FXML lateinit var investment_list: TreeView<TreeNode>
     @FXML lateinit var search_field: TextField
     @FXML lateinit var detail_label: Label
+    @FXML lateinit var detail_title: Label
+    @FXML lateinit var holder_count_label: Label
     @FXML lateinit var status_left: Label
     @FXML lateinit var status_right: Label
 
-    // Menu items
+    // Toolbar buttons
+    @FXML lateinit var btn_add_holder: Button
+    @FXML lateinit var btn_add_investment: Button
+    @FXML lateinit var btn_simulate: Button
+    @FXML lateinit var btn_update_prices: Button
+    @FXML lateinit var btn_theme_toggle: Button
+
+    // Title bar buttons
+    @FXML lateinit var custom_title_bar: HBox
+    @FXML lateinit var btn_minimize: Button
+    @FXML lateinit var btn_maximize: Button
+    @FXML lateinit var btn_close: Button
+
+    // Menu items (minimal set)
     @FXML lateinit var menu_new: MenuItem
     @FXML lateinit var menu_open: MenuItem
     @FXML lateinit var menu_save: MenuItem
     @FXML lateinit var menu_save_as: MenuItem
     @FXML lateinit var menu_close: MenuItem
     @FXML lateinit var menu_quit: MenuItem
-    @FXML lateinit var menu_add_holder: MenuItem
-    @FXML lateinit var menu_add_investment: MenuItem
-    @FXML lateinit var menu_edit: MenuItem
-    @FXML lateinit var menu_delete: MenuItem
-    @FXML lateinit var menu_simulate: MenuItem
-    @FXML lateinit var menu_import_statement: MenuItem
-    @FXML lateinit var menu_import_fortuneo: MenuItem
-    @FXML lateinit var menu_update_prices: MenuItem
-    @FXML lateinit var menu_add_valuation: MenuItem
     @FXML lateinit var menu_about: MenuItem
 
     // --- Internal state ---
@@ -75,14 +82,28 @@ class InvestmentDashboardController : Initializable {
     override fun initialize(location: URL, resources: ResourceBundle?) {
         setupGraph()
         setupTreeView()
+        setupContextMenu()
         setupSearch()
         setupMenus()
+        setupToolbar()
+        setupTitleBar()
         setupPortfolioListener()
+
+        // Apply theme via ThemeManager and listen for changes
+        updateThemeButtonText(ThemeManager.isDark)
+        ThemeManager.addListener { isDark ->
+            Platform.runLater {
+                updateThemeButtonText(isDark)
+                investment_list.scene?.let { ThemeManager.applyTo(it) }
+            }
+        }
 
         // Load a default portfolio
         loadDefaultPortfolio()
         updateStatus("Ready")
     }
+
+    // ==================== SETUP ====================
 
     private fun setupGraph() {
         val now = Instant.parse("2026-10-01T00:00:00Z")
@@ -109,10 +130,107 @@ class InvestmentDashboardController : Initializable {
 
     private fun setupTreeView() {
         investment_list.isShowRoot = false
+        investment_list.cellFactory = createTreeCellFactory()
         investment_list.selectionModel.selectedItemProperty().addListener { _, _, newValue ->
             if (newValue != null) {
                 showDetails(newValue.value)
             }
+        }
+    }
+
+    /**
+     * Custom tree cell factory that colors gain/loss values.
+     */
+    private fun createTreeCellFactory(): javafx.util.Callback<TreeView<TreeNode>, TreeCell<TreeNode>> {
+        return javafx.util.Callback {
+            object : TreeCell<TreeNode>() {
+                override fun updateItem(item: TreeNode?, empty: Boolean) {
+                    super.updateItem(item, empty)
+                    if (empty || item == null) {
+                        text = null
+                        graphic = null
+                        styleClass.removeAll("gain", "loss")
+                    } else {
+                        when (item) {
+                            is InvestmentHolderNode -> {
+                                text = item.displayText()
+                                updateGainLossStyle(item.gainLoss())
+                            }
+                            is InvestmentNode -> {
+                                text = item.displayText()
+                                updateGainLossStyle(item.gainLoss())
+                            }
+                        }
+                    }
+                }
+
+                private fun updateGainLossStyle(gainLoss: Long?) {
+                    styleClass.removeAll("gain", "loss")
+                    if (gainLoss != null) {
+                        if (gainLoss >= 0) styleClass.add("gain") else styleClass.add("loss")
+                    }
+                }
+            }
+        }
+    }
+
+    /**
+     * Contextual menu on tree nodes — right-click shows context-appropriate actions.
+     */
+    private fun setupContextMenu() {
+        investment_list.setOnMouseClicked { event ->
+            if (event.button == javafx.scene.input.MouseButton.SECONDARY) {
+                val selected = investment_list.selectionModel.selectedItem?.value
+                val contextMenu = buildContextMenu(selected)
+                contextMenu.show(investment_list, event.screenX, event.screenY)
+            }
+        }
+    }
+
+    private fun buildContextMenu(node: TreeNode?): ContextMenu {
+        val menu = ContextMenu()
+
+        when (node) {
+            is InvestmentHolderNode -> {
+                menu.items.addAll(
+                    createMenuItem("✏️  Edit Holder…") { handleEditHolder(node) },
+                    createMenuItem("➕  Add Investment…") { handleAddInvestmentToHolder(node.holder.id) },
+                    createMenuItem("📊  Add Valuation…") { handleAddValuationForHolder(node) },
+                    SeparatorMenuItem(),
+                    createMenuItem("📥  Import Statement…") { handleImportStatement() },
+                    createMenuItem("📥  Import Operations…") { handleImportFortuneo() },
+                    createMenuItem("↻  Update Prices") { handleUpdatePrices() },
+                    SeparatorMenuItem(),
+                    createMenuItem("🗑️  Delete Holder", danger = true) { handleDeleteHolder(node) }
+                )
+            }
+            is InvestmentNode -> {
+                menu.items.addAll(
+                    createMenuItem("✏️  Edit Investment…") { handleEditInvestment(node) },
+                    createMenuItem("📊  Add Valuation…") { handleAddValuationForInvestment(node) },
+                    createMenuItem("↻  Update Prices") { handleUpdatePrices() },
+                    SeparatorMenuItem(),
+                    createMenuItem("🗑️  Delete Investment", danger = true) { handleDeleteInvestment(node) }
+                )
+            }
+            null -> {
+                // Right-click on empty area
+                menu.items.addAll(
+                    createMenuItem("➕  Add Holder…") { handleAddHolder() },
+                    SeparatorMenuItem(),
+                    createMenuItem("📥  Import Statement…") { handleImportStatement() },
+                    createMenuItem("📥  Import Operations…") { handleImportFortuneo() }
+                )
+            }
+        }
+
+        return menu
+    }
+
+    private fun createMenuItem(label: String, danger: Boolean = false, action: () -> Unit): MenuItem {
+        return MenuItem(label).apply {
+            if (danger) styleClass.add("danger")
+            setOnAction { action() }
         }
     }
 
@@ -129,16 +247,15 @@ class InvestmentDashboardController : Initializable {
         menu_save_as.setOnAction { handleSaveAs() }
         menu_close.setOnAction { handleClose() }
         menu_quit.setOnAction { Platform.exit() }
-        menu_add_holder.setOnAction { handleAddHolder() }
-        menu_add_investment.setOnAction { handleAddInvestment() }
-        menu_edit.setOnAction { handleEdit() }
-        menu_delete.setOnAction { handleDelete() }
-        menu_simulate.setOnAction { handleSimulate() }
-        menu_import_statement.setOnAction { handleImportStatement() }
-        menu_import_fortuneo.setOnAction { handleImportFortuneo() }
-        menu_update_prices.setOnAction { handleUpdatePrices() }
-        menu_add_valuation.setOnAction { handleAddValuation() }
         menu_about.setOnAction { handleAbout() }
+    }
+
+    private fun setupToolbar() {
+        btn_add_holder.setOnAction { handleAddHolder() }
+        btn_add_investment.setOnAction { handleAddInvestment() }
+        btn_simulate.setOnAction { handleSimulate() }
+        btn_update_prices.setOnAction { handleUpdatePrices() }
+        btn_theme_toggle.setOnAction { ThemeManager.toggle() }
     }
 
     private fun setupPortfolioListener() {
@@ -146,11 +263,37 @@ class InvestmentDashboardController : Initializable {
             Platform.runLater {
                 refreshTreeView(search_field.text)
                 refreshGraph(portfolio)
+                updateHolderCount()
             }
         }
     }
 
-    // --- UI refresh ---
+    // ==================== THEME ====================
+
+    private fun updateThemeButtonText(isDark: Boolean) {
+        btn_theme_toggle.text = if (isDark) "🌙 Dark" else "☀️ Light"
+    }
+
+    // ==================== TITLE BAR ====================
+
+    private fun setupTitleBar() {
+        // Defer until the scene is available
+        Platform.runLater {
+            val stage = getStage()
+
+            btn_minimize.setOnAction { stage.isIconified = true }
+
+            btn_maximize.setOnAction {
+                stage.isMaximized = !stage.isMaximized
+                btn_maximize.text = if (stage.isMaximized) "❐" else "□"
+            }
+
+            btn_close.setOnAction { stage.close() }
+        }
+    }
+
+    // ==================== UI REFRESH ====================
+
     private fun refreshTreeView(filter: String? = null) {
         val root = TreeItem<TreeNode>()
         investment_list.root = root
@@ -158,7 +301,6 @@ class InvestmentDashboardController : Initializable {
         val filterLower = filter?.lowercase()?.trim().orEmpty()
 
         for (holder in portfolioManager.portfolio) {
-            // Filter holders and investments
             val holderMatches = filterLower.isEmpty() || holder.name.lowercase().contains(filterLower)
             val matchingInvestments = holder.investments.filter {
                 filterLower.isEmpty() || it.name.lowercase().contains(filterLower)
@@ -185,6 +327,11 @@ class InvestmentDashboardController : Initializable {
         }
     }
 
+    private fun updateHolderCount() {
+        val count = portfolioManager.portfolio.size
+        holder_count_label.text = "$count holder${if (count != 1) "s" else ""}"
+    }
+
     private fun refreshGraph(portfolio: InvestmentPortfolio) {
         investment_graph.data.clear()
 
@@ -193,16 +340,12 @@ class InvestmentDashboardController : Initializable {
         val defaultStart = Instant.parse("2026-10-01T00:00:00Z")
         val end = Instant.parse("2036-10-01T00:00:00Z")
 
-        // History per investment: (holder, investment, sorted points)
         val histories = portfolio.flatMap { h ->
             h.investments.map { inv -> Triple(h, inv, portfolioManager.getValuations(inv.id)) }
         }
         val dataDates = histories.flatMap { (_, inv, pts) -> listOf(inv.date) + pts.map { it.date } }
         val start = dataDates.minOrNull()?.let { minOf(defaultStart, it) } ?: defaultStart
 
-        // History aggregated by holder and by date. Several operations can share the same
-        // value date: we keep the LAST point of the date (final cumulative balance),
-        // never the sum (which would double-count).
         fun historyByDate(holder: InvestmentHolder): SortedMap<Instant, Int> {
             val perInvestment = histories
                 .filter { it.first.id == holder.id }
@@ -214,7 +357,6 @@ class InvestmentDashboardController : Initializable {
                 .toSortedMap()
         }
 
-        // Value of a series (sorted points) at a given date: last point <= date
         fun stepValueAt(points: List<Pair<Instant, Double>>, date: Instant): Double {
             var v = points.firstOrNull()?.second ?: 0.0
             for ((d, value) in points) {
@@ -223,15 +365,12 @@ class InvestmentDashboardController : Initializable {
             return v
         }
 
-        // --- Series per holder: actual history (shape of the invested capital) up to the
-        // latest valuation, then simulated projection from that value ---
         val holderSeries = mutableListOf<Pair<InvestmentHolder, XYChart.Series<Instant, Number>>>()
         for (holder in portfolio) {
             val series = XYChart.Series<Instant, Number>()
             val invested = holder.amount.toLong()
             val hByDate = historyByDate(holder)
             if (hByDate.isEmpty()) {
-                // No history: classic simulation from the start
                 val sim = InvestmentSimulator(listOf(holder), start, end, 1)
                 val res = sim.simulateHolder(holder)
                 series.name = "${holder.name} (${InvestmentSimulator.formatEuro(invested)} | ${InvestmentSimulator.formatEuro(res.finalCapital)})"
@@ -244,8 +383,6 @@ class InvestmentDashboardController : Initializable {
                 for ((d, v) in hByDate) {
                     series.data.add(XYChart.Data(d, v.toDouble() / 100.0))
                 }
-                // Projection from the latest observed value, at the holder's rate
-                // (amount-weighted average rate if several lines)
                 val totalAmount = holder.investments.sumOf { it.amount }.toLong()
                 val rate = if (totalAmount > 0) {
                     holder.investments.sumOf { it.interestRate.toDouble() * it.amount } / totalAmount
@@ -274,7 +411,6 @@ class InvestmentDashboardController : Initializable {
             holderSeries.add(holder to series)
         }
 
-        // --- Portfolio Total: sum of the holder series per date (step function) ---
         val allDates = holderSeries
             .flatMap { (_, s) -> s.data.map { it.xValue as Instant } }
             .distinct()
@@ -288,7 +424,6 @@ class InvestmentDashboardController : Initializable {
         }
         investment_graph.data.add(0, totalSeries)
 
-        // --- History per investment line, extended flat until the end ---
         for ((_, investment, history) in histories) {
             if (history.isEmpty()) continue
             val historySeries = XYChart.Series<Instant, Number>()
@@ -303,7 +438,6 @@ class InvestmentDashboardController : Initializable {
             investment_graph.data.add(historySeries)
         }
 
-        // --- Plage de l'axe : toutes les dates (historique + simulation) ---
         instantAxis?.let {
             val dates = allDates + dataDates
             val firstDate = dates.minOrNull() ?: start
@@ -313,14 +447,13 @@ class InvestmentDashboardController : Initializable {
     }
 
     private fun showDetails(node: TreeNode) {
-        detail_label.text = when (node) {
+        when (node) {
             is InvestmentHolderNode -> {
-                val h = node.holder
-                buildString {
-                    append("Holder: ${h.name}\n")
-                    append("Amount: ${InvestmentSimulator.formatEuro(h.amount.toLong())}\n")
-                    append("Opened: ${h.opened.toDisplayDate()}\n")
-                    append("Fiscality: ${h.fiscality.taxes.joinToString { it.name + " (" + it.rate.multiply(BigDecimal(100)) + "%)" }}\n")
+                detail_title.text = "HOLDER: ${node.holder.name}"
+                detail_label.text = buildString {
+                    val h = node.holder
+                    append("Amount: ${InvestmentSimulator.formatEuro(h.amount.toLong())}  •  ")
+                    append("Opened: ${h.opened.toDisplayDate()}  •  ")
                     append("Investments: ${h.investments.size}")
                     val valued = h.investments.mapNotNull { inv ->
                         portfolioManager.latestValuation(inv.id)?.let { inv to it }
@@ -328,29 +461,28 @@ class InvestmentDashboardController : Initializable {
                     if (valued.isNotEmpty()) {
                         val totalValue = valued.sumOf { it.second.value }
                         val totalInvested = valued.sumOf { it.first.amount }
-                        append("\n--- Valuation ---\n")
-                        append("Total value: ${InvestmentSimulator.formatEuro(totalValue.toLong())}\n")
-                        append("Invested (valued lines): ${InvestmentSimulator.formatEuro(totalInvested.toLong())}\n")
-                        append("Gain/Loss: ${InvestmentSimulator.formatEuro((totalValue - totalInvested).toLong())}")
+                        val gainLoss = totalValue - totalInvested
+                        val sign = if (gainLoss >= 0) "+" else ""
+                        append("\nTotal value: ${InvestmentSimulator.formatEuro(totalValue.toLong())}  •  ")
+                        append("Gain/Loss: $sign${InvestmentSimulator.formatEuro(gainLoss.toLong())}")
                     }
                 }
             }
             is InvestmentNode -> {
-                val inv = node.investment
-                buildString {
-                    append("Investment: ${inv.name}\n")
-                    append("Invested: ${InvestmentSimulator.formatEuro(inv.amount.toLong())}\n")
-                    append("Date: ${inv.date.toDisplayDate()}\n")
-                    append("Start: ${inv.start.toDisplayDate()}\n")
-                    append("Duration: ${inv.duration}\n")
-                    append("Interest Rate: ${inv.interestRate.multiply(BigDecimal(100))}%")
+                detail_title.text = "INVESTMENT: ${node.investment.name}"
+                detail_label.text = buildString {
+                    val inv = node.investment
+                    append("Invested: ${InvestmentSimulator.formatEuro(inv.amount.toLong())}  •  ")
+                    append("Rate: ${inv.interestRate.multiply(BigDecimal(100))}%  •  ")
+                    append("Opened: ${inv.date.toDisplayDate()}")
                     val history = portfolioManager.getValuations(inv.id)
                     if (history.isNotEmpty()) {
                         val latest = history.last()
-                        append("\n--- Valuation ---\n")
-                        append("Latest value: ${InvestmentSimulator.formatEuro(latest.value.toLong())} (${latest.date.toDisplayDate()})\n")
-                        append("Gain/Loss: ${InvestmentSimulator.formatEuro((latest.value - inv.amount).toLong())}\n")
-                        append("History points: ${history.size}")
+                        val gainLoss = latest.value - inv.amount
+                        val sign = if (gainLoss >= 0) "+" else ""
+                        append("\nLatest value: ${InvestmentSimulator.formatEuro(latest.value.toLong())} (${latest.date.toDisplayDate()})  •  ")
+                        append("Gain/Loss: $sign${InvestmentSimulator.formatEuro(gainLoss.toLong())}  •  ")
+                        append("History: ${history.size} points")
                     }
                 }
             }
@@ -361,7 +493,8 @@ class InvestmentDashboardController : Initializable {
         status_left.text = message
     }
 
-    // --- Actions des menus ---
+    // ==================== MENU ACTIONS (global) ====================
+
     private fun handleNew() {
         portfolioManager.setAll(emptyList(), emptyMap())
         currentFile = null
@@ -428,8 +561,21 @@ class InvestmentDashboardController : Initializable {
         updateStatus("Portfolio closed")
     }
 
+    private fun handleAbout() {
+        val alert = Alert(Alert.AlertType.INFORMATION).apply {
+            title = "About Investment Dashboard"
+            headerText = "Investment Dashboard v1.1.0"
+            contentText = "A JavaFX application for tracking and simulating investments.\n\nBuilt with Kotlin, JavaFX, and Jakarta JSON-B.\n\nRight-click on tree items for contextual actions."
+        }
+        ThemeManager.styleDialog(alert)
+        alert.showAndWait()
+    }
+
+    // ==================== TOOLBAR / CONTEXT MENU ACTIONS ====================
+
     private fun handleAddHolder() {
         val dialog = InvestmentHolderDialog(getStage())
+        ThemeManager.styleDialog(dialog)
         dialog.showAndWait().ifPresent { holder ->
             portfolioManager.addHolder(holder)
             updateStatus("Added holder: ${holder.name}")
@@ -442,65 +588,80 @@ class InvestmentDashboardController : Initializable {
             is InvestmentHolderNode -> selected.holder.id
             is InvestmentNode -> selected.holderId
             null -> {
-                showError("No holder selected", "Please select a holder first or create one.")
+                showError("No holder selected", "Please select a holder first, or right-click on a holder to add an investment.")
                 return
             }
         }
+        handleAddInvestmentToHolder(holderId)
+    }
 
+    private fun handleAddInvestmentToHolder(holderId: UUID) {
         val dialog = InvestmentDialog(getStage(), holderId)
+        ThemeManager.styleDialog(dialog)
         dialog.showAndWait().ifPresent { investment ->
             portfolioManager.addInvestmentToHolder(holderId, investment)
             updateStatus("Added investment: ${investment.name}")
         }
     }
 
-    private fun handleEdit() {
-        val selected = investment_list.selectionModel.selectedItem?.value ?: run {
-            showError("Nothing selected", "Please select an item to edit.")
-            return
-        }
-
-        when (selected) {
-            is InvestmentHolderNode -> {
-                val dialog = InvestmentHolderDialog(getStage(), selected.holder)
-                dialog.showAndWait().ifPresent { updated ->
-                    portfolioManager.updateHolder(updated)
-                    updateStatus("Updated holder: ${updated.name}")
-                }
-            }
-            is InvestmentNode -> {
-                val dialog = InvestmentDialog(getStage(), selected.holderId, selected.investment)
-                dialog.showAndWait().ifPresent { updated ->
-                    // upsert by id: keeps the holder (even Single) and its attached valuations
-                    portfolioManager.upsertInvestment(selected.holderId, updated)
-                    updateStatus("Updated investment: ${updated.name}")
-                }
-            }
+    private fun handleEditHolder(node: InvestmentHolderNode) {
+        val dialog = InvestmentHolderDialog(getStage(), node.holder)
+        ThemeManager.styleDialog(dialog)
+        dialog.showAndWait().ifPresent { updated ->
+            portfolioManager.updateHolder(updated)
+            updateStatus("Updated holder: ${updated.name}")
         }
     }
 
-    private fun handleDelete() {
-        val selected = investment_list.selectionModel.selectedItem?.value ?: run {
-            showError("Nothing selected", "Please select an item to delete.")
-            return
+    private fun handleEditInvestment(node: InvestmentNode) {
+        val dialog = InvestmentDialog(getStage(), node.holderId, node.investment)
+        ThemeManager.styleDialog(dialog)
+        dialog.showAndWait().ifPresent { updated ->
+            portfolioManager.upsertInvestment(node.holderId, updated)
+            updateStatus("Updated investment: ${updated.name}")
         }
+    }
 
+    private fun handleDeleteHolder(node: InvestmentHolderNode) {
         val confirm = Alert(Alert.AlertType.CONFIRMATION).apply {
             title = "Confirm Delete"
-            headerText = "Delete selected item?"
-            contentText = "This action cannot be undone."
+            headerText = "Delete holder '${node.holder.name}'?"
+            contentText = "This will also delete all its investments and valuations. This action cannot be undone."
         }
+        ThemeManager.styleDialog(confirm)
         if (confirm.showAndWait().orElse(ButtonType.CANCEL) != ButtonType.OK) return
 
-        when (selected) {
-            is InvestmentHolderNode -> {
-                portfolioManager.removeHolder(selected.holder)
-                updateStatus("Deleted holder: ${selected.holder.name}")
-            }
-            is InvestmentNode -> {
-                portfolioManager.removeInvestmentFromHolder(selected.holderId, selected.investment.id)
-                updateStatus("Deleted investment: ${selected.investment.name}")
-            }
+        portfolioManager.removeHolder(node.holder)
+        updateStatus("Deleted holder: ${node.holder.name}")
+    }
+
+    private fun handleDeleteInvestment(node: InvestmentNode) {
+        val confirm = Alert(Alert.AlertType.CONFIRMATION).apply {
+            title = "Confirm Delete"
+            headerText = "Delete investment '${node.investment.name}'?"
+            contentText = "This action cannot be undone."
+        }
+        ThemeManager.styleDialog(confirm)
+        if (confirm.showAndWait().orElse(ButtonType.CANCEL) != ButtonType.OK) return
+
+        portfolioManager.removeInvestmentFromHolder(node.holderId, node.investment.id)
+        updateStatus("Deleted investment: ${node.investment.name}")
+    }
+
+    private fun handleAddValuationForHolder(node: InvestmentHolderNode) {
+        val target = node.holder.investments.singleOrNull() ?: run {
+            showError("Multiple lines", "Select the specific investment line to value, or right-click on it directly.")
+            return
+        }
+        handleAddValuationForInvestment(InvestmentNode(target, node.holder.id, portfolioManager.latestValuation(target.id)))
+    }
+
+    private fun handleAddValuationForInvestment(node: InvestmentNode) {
+        val dialog = ValuationDialog(getStage(), node.investment)
+        ThemeManager.styleDialog(dialog)
+        dialog.showAndWait().ifPresent { point ->
+            portfolioManager.addValuationPoint(node.investment.id, point)
+            updateStatus("Valuation added for ${node.investment.name}: ${InvestmentSimulator.formatEuro(point.value.toLong())}")
         }
     }
 
@@ -539,6 +700,7 @@ class InvestmentDashboardController : Initializable {
             contentText = summary
         }
         alert.dialogPane.prefWidth = 500.0
+        ThemeManager.styleDialog(alert)
         alert.showAndWait()
 
         updateStatus("Simulation completed")
@@ -556,6 +718,7 @@ class InvestmentDashboardController : Initializable {
             val summary = StatementImporter.summarize(statement)
 
             val dialog = ImportStatementDialog(getStage(), summary, portfolioManager.portfolio.toList())
+            ThemeManager.styleDialog(dialog)
             val selection = dialog.showAndWait().orElse(null) ?: return
 
             val holder = StatementImporter.applyImport(
@@ -598,9 +761,10 @@ class InvestmentDashboardController : Initializable {
 
     private fun handleImportOperations(file: File) {
         val operations = FortuneoOperationsParser.parse(file)
-        val lines = OperationsImporter.summarize(operations.entries) // purchases aggregated, fees ignored
+        val lines = OperationsImporter.summarize(operations.entries)
 
         val dialog = ImportOperationsDialog(getStage(), operations.sourceName, lines, portfolioManager.portfolio.toList())
+        ThemeManager.styleDialog(dialog)
         val selection = dialog.showAndWait().orElse(null) ?: return
 
         val holder = OperationsImporter.applyImport(
@@ -608,7 +772,7 @@ class InvestmentDashboardController : Initializable {
             lines,
             selection.existingHolderId,
             selection.newHolderName.ifBlank { StatementImporter.cleanSourceName(operations.sourceName) },
-            provider = marketDataProvider // resolves stock codes from the labels
+            provider = marketDataProvider
         )
         updateStatus(
             "Imported ${file.name}: ${lines.size} purchase line(s), " +
@@ -619,7 +783,7 @@ class InvestmentDashboardController : Initializable {
     private fun handleUpdatePrices() {
         val result = MarketDataService.updateQuotes(portfolioManager, marketDataProvider)
         if (result.updated.isEmpty() && result.errors.isEmpty()) {
-            updateStatus("No line with a stock code — fill in 'Stock code' via Edit Selected")
+            updateStatus("No line with a stock code — fill in 'Stock code' via Edit on an investment")
             return
         }
         val msg = buildString {
@@ -637,42 +801,13 @@ class InvestmentDashboardController : Initializable {
                 headerText = "${result.updated.size} line(s) valued via ${marketDataProvider.name}"
                 contentText = msg
             }
+            ThemeManager.styleDialog(alert)
             alert.showAndWait()
         }
     }
 
-    private fun handleAddValuation() {
-        val selected = investment_list.selectionModel.selectedItem?.value
-        // Target: the selected investment line, or the single line of the selected holder
-        val target: Investment = when (selected) {
-            is InvestmentNode -> selected.investment
-            is InvestmentHolderNode -> selected.holder.investments.singleOrNull() ?: run {
-                showError("Multiple lines", "Select the investment line to value directly.")
-                return
-            }
-            null -> {
-                showError("No selection", "Select an investment or a holder to value.")
-                return
-            }
-        }
+    // ==================== HELPERS ====================
 
-        val dialog = ValuationDialog(getStage(), target)
-        dialog.showAndWait().ifPresent { point ->
-            portfolioManager.addValuationPoint(target.id, point)
-            updateStatus("Valuation added for ${target.name}: ${InvestmentSimulator.formatEuro(point.value.toLong())}")
-        }
-    }
-
-    private fun handleAbout() {
-        val alert = Alert(Alert.AlertType.INFORMATION).apply {
-            title = "About Investment Dashboard"
-            headerText = "Investment Dashboard v1.0.0"
-            contentText = "A JavaFX application for tracking and simulating investments.\n\nBuilt with Kotlin, JavaFX, and Jakarta JSON-B."
-        }
-        alert.showAndWait()
-    }
-
-    // --- Helpers ---
     private fun getStage(): Stage = investment_list.scene.window as Stage
 
     private fun showError(title: String, message: String) {
@@ -681,13 +816,12 @@ class InvestmentDashboardController : Initializable {
             headerText = title
             contentText = message
         }
+        ThemeManager.styleDialog(alert)
         alert.showAndWait()
         updateStatus("Error: $title")
     }
 
     private fun loadDefaultPortfolio() {
-        // Start with an empty portfolio: real data is imported
-        // via File -> Import Bank Statement (CSV) or added manually.
         portfolioManager.setAll(emptyList(), emptyMap())
     }
 }
